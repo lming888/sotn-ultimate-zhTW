@@ -608,6 +608,28 @@ void func_801ACFBC(s32 port, s32 slot, s32 textId) {
     }
 }
 
+#if defined(MOD_ULTIMATE_MENU) && defined(MOD_ZHTW)
+// zh-TW a code's 12x12 glyph is drawn 2 dots above
+// the 8x8 line, so two rows 8 apart cross (and 12 apart reach the save label
+// under them): an area name with a code is one row, its second word right
+// after the first. Names without codes as before.
+u32 ZhtwSelCell(const u8* s);
+static s32 ModCharselLen(const u8* s);
+
+void PrintFileSelectPlaceName(s32 port, s32 slot, s32 y) {
+    StageName* n = &D_80180128[g_SaveSummary[port].stage[slot]];
+    s32 x;
+
+    DrawImages8x8((u8*)n->line1, 0xA0, y, 1);
+    if (ZhtwSelCell((u8*)n->line1)) {
+        x = 0xA0 + ModCharselLen((u8*)n->line1);
+    } else {
+        x = 0xA0;
+        y += 8;
+    }
+    DrawImages8x8((u8*)n->line2, x, y, 1);
+}
+#else
 void PrintFileSelectPlaceName(s32 port, s32 slot, s32 y) {
     volatile u32 pad; // !FAKE:
 
@@ -615,6 +637,7 @@ void PrintFileSelectPlaceName(s32 port, s32 slot, s32 y) {
     DrawImages8x8(D_80180128[stage].line1, 0xA0, y, 1);
     DrawImages8x8(D_80180128[stage].line2, 0xA0, y + 8, 1);
 }
+#endif
 
 void func_801AD1D0(void) {
     DrawImages8x8(STR_YES, MOD_TIP_TX, 0xC4, 1);
@@ -701,9 +724,24 @@ void func_801AD490(void) {
     DrawNavigationTips(Tips_MenuNavigation);
     DrawImages8x8(STR_SELECT, MOD_TIP_TX, 0xBC, 1);
     DrawImages8x8(STR_DECIDE, MOD_TIP_TX, 0xCC, 1);
+#if defined(MOD_ZHTW)
+    // zh-TW: 選擇你的 / 命運 at their own size in two lines, centred on the
+    // crest (0xD8, 0x10, 0x90 x 0x48): the first above the line y 0x38, the
+    // second below it (4 dots lower than 0x34, centred up and down on
+    // the stone); drawn 1x with the sprite call the gothic titles use
+    func_801B27A8(0x120 - MOD_ZH_ART_DESTINY1_W / 2,
+                  0x38 - MOD_ZH_ART_DESTINY1_H, MOD_ZH_ART_DESTINY1_W,
+                  MOD_ZH_ART_DESTINY1_H, MOD_ZH_ART_DESTINY1_U,
+                  MOD_ZH_ART_DESTINY1_V, 0x200, MOD_ZH_ART_TPAGE, 1, 0x40);
+    func_801B27A8(0x120 - MOD_ZH_ART_DESTINY2_W / 2, 0x38,
+                  MOD_ZH_ART_DESTINY2_W, MOD_ZH_ART_DESTINY2_H,
+                  MOD_ZH_ART_DESTINY2_U, MOD_ZH_ART_DESTINY2_V, 0x200,
+                  MOD_ZH_ART_TPAGE, 1, 0x40);
+#else
     DrawString16x16("select", 0xF0, 0x20, 1);
     DrawString16x16("your", 0x100, 0x30, 1);
     DrawString16x16("destiny", 0xE8, 0x40, 1);
+#endif
 #if defined(MOD_SATURN)
     func_801B27A8(
         MOD_MENU_BTN_X(MOD_MENU_SOUND), MOD_MENU_BTN_Y(MOD_MENU_SOUND),
@@ -955,7 +993,15 @@ void func_801ADF94(s32 flags, s32 yOffset) {
         if (g_SaveSummary[port].padding == -3 || saveDescriptorString == 3) {
             func_801ACBE4(GFX_UNK_12, 8);
             func_801ACBE4(GFX_UNK_16, 8);
+#if defined(MOD_ZHTW)
+            // zh-TW: 新遊戲, centred where the 8 letters were (0x80 + 8 * 16 / 2)
+            func_801B27A8(0xC0 - MOD_ZH_ART_NEWGAME_W / 2, 120 + y,
+                          MOD_ZH_ART_NEWGAME_W, MOD_ZH_ART_NEWGAME_H,
+                          MOD_ZH_ART_NEWGAME_U, MOD_ZH_ART_NEWGAME_V, 0x200,
+                          MOD_ZH_ART_TPAGE, 1, 0x40);
+#else
             DrawString16x16("new game", 128, 120 + y, 1);
+#endif
         } else {
             icon = g_SaveSummary[port].icon[slot];
             if (icon >= 0) {
@@ -992,7 +1038,14 @@ void func_801ADF94(s32 flags, s32 yOffset) {
                 } else if (saveDescriptorString == 2) {
                     DrawString16x16("no data", 0x88, y + 0x78, 1);
                 } else {
+#if defined(MOD_ZHTW)
+                    func_801B27A8(0xC0 - MOD_ZH_ART_NEWGAME_W / 2, y + 0x78,
+                                  MOD_ZH_ART_NEWGAME_W, MOD_ZH_ART_NEWGAME_H,
+                                  MOD_ZH_ART_NEWGAME_U, MOD_ZH_ART_NEWGAME_V,
+                                  0x200, MOD_ZH_ART_TPAGE, 1, 0x40);
+#else
                     DrawString16x16("new game", 0x80, y + 0x78, 1);
+#endif
                 }
             }
         }
@@ -1233,6 +1286,11 @@ static void func_801AEE74(void) {
 #include "lba.h"
 #include "../../../mods/sotn-ultimate/src/menu/2C048_mod_ptbr.h"
 #endif
+#if defined(MOD_ZHTW)
+#include "disk.h"
+#include "lba.h"
+#include "../../../mods/sotn-ultimate/src/menu/2C048_mod_zhtw.h"
+#endif
 
 void Update(void) {
     s32 i;
@@ -1264,6 +1322,11 @@ void Update(void) {
     case Upd_Eng_MenuInit:
 #if defined(MOD_PTBR)
         if (ModPtbrLoad(MOD_PTBR_BLOCK_MENU)) {
+            break;
+        }
+#endif
+#if defined(MOD_ZHTW)
+        if (ModZhtwLoad()) {
             break;
         }
 #endif
@@ -1361,7 +1424,14 @@ void Update(void) {
                 func_801AD66C();
 #if defined(MOD_SATURN)
                 g_ModCharselShown = false;
+                // zh-TW: the JP dub (its subtitles are the Chinese ones) for a
+                // game that skips the character screen (the "RICHTER" name;
+                // the screen sets the dub itself)
+#ifdef MOD_ZHTW
+                MOD_STATUS_FLAGS = MOD_FLAG_JP_DUB;
+#else
                 MOD_STATUS_FLAGS = 0;
+#endif
                 // Saturn name code "STAFF" (TITLE.PRG, no clear needed):
                 // roll the staff credits through SEL's ending handler.
                 {

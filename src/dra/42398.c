@@ -263,8 +263,24 @@ void DebugCaptureVideo(void) {
 // mods/sotn-ultimate/tools/check_dra_layout.sh prints the value to use after a
 // build.
 #define MOD_DRA_PAD 104
-#if MOD_DRA_PAD > 0 // (a 0-size array with an initializer still takes a word)
-const u8 g_ModDraPad[MOD_DRA_PAD] = {1};
+// zh-TW the bytes of MenuDrawStr's call into the heap block
+// (menu.c, 12) less the status page's ATT / DEF (MenuDrawStr's 4
+// arguments for func_800F66BC's 5 save 12); the main menu's rows saved 8
+// more while the five labels had one x, spent again since Relics'
+// 3-glyph label has its own; MOD_DRA_PAD stays the value without them.
+// The Chinese Now Loading's own CLUT and its three dots (game_handlers.c
+// AnimateNowLoading, MOD_ZHTW_LOADING_*) take 44 (11 instructions)
+#if defined(MOD_ZHTW)
+// Alucard's Easy commands (MOD_EASY_CMD, every zh-TW build: 704D0.c,
+// 71830.c, wolfForm.c, menu.c) take 72 less rodata (their switch tables);
+// the code they free stays a hole in 704D0.c: 44 - 72
+#define MOD_DRA_PAD_ZHTW (-28)
+#else
+#define MOD_DRA_PAD_ZHTW 0
+#endif
+#if MOD_DRA_PAD - MOD_DRA_PAD_ZHTW > 0 // (a 0-size array with an initializer
+                                       // still takes a word)
+const u8 g_ModDraPad[MOD_DRA_PAD - MOD_DRA_PAD_ZHTW] = {1};
 #endif
 #endif
 

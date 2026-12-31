@@ -1,0 +1,15 @@
+# A9 門與牆的提示訊息（各關卡檔各一份）譯文；開頭的 {..} 是訊息框大小，照原位置保留
+A9.are.e_mist_door_0017	{3C}{0E}迷霧可通過
+A9.dai.e_mist_door_0017	{3C}{0E}迷霧可通過
+A9.lib.e_mist_door_0017	{3C}{0E}迷霧可通過
+A9.no1.e_mist_door_0017	{3C}{0E}迷霧可通過
+A9.are.e_mist_door_0018	{94}{1E}我與這面牆{01}毫無關係…
+A9.dai.e_mist_door_0018	{94}{1E}我與這面牆{01}毫無關係…
+A9.lib.e_mist_door_0018	{94}{1E}我與這面牆{01}毫無關係…
+A9.no1.e_mist_door_0018	{94}{1E}我與這面牆{01}毫無關係…
+A9.dai.e_sealed_door_0005	{7C}{0E}已被魔法封印。
+A9.no0.e_sealed_door_0005	{7C}{0E}已被魔法封印。
+A9.nz0.e_sealed_door_0005	{7C}{0E}已被魔法封印。
+A9.rno0.e_sealed_door_0005	{7C}{0E}已被魔法封印。
+A9.rnz0.e_sealed_door_0005	{7C}{0E}已被魔法封印。
+A9.no4.first_c_file_0010	{B8}{1E}木橋附近{01}出現了某種東西。

@@ -46,4 +46,5 @@ if [ $diff -ne 0 ]; then
 else
     echo "OK   dra_BSS_START $bss_start (MOD_DRA_PAD $pad)"
 fi
+
 exit $status

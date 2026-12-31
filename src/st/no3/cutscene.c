@@ -2,6 +2,9 @@
 #include "no3.h"
 #include "mod_psp_script.h" // the PSP dub toggle's script copies
 #include <cutscene.h>
+#ifdef MOD_ZHTW
+#include "../../../mods/sotn-ultimate/src/zhtw/cutscene_mod_zhtw.h"
+#endif
 
 #ifdef VERSION_PSP
 // clang-format off
@@ -198,7 +201,11 @@ void EntityCutscene(Entity* self) {
     const int TIMER_DELAY = 8;
 #else
     const int PRIM_COUNT = 5;
+#ifdef ZHTW_LINE_SPACING
+    const int TIMER_DELAY = ZHTW_SCROLL_FRAMES;
+#else
     const int TIMER_DELAY = 6;
+#endif
 #endif
 
     s16 uCoord;
@@ -319,7 +326,11 @@ void EntityCutscene(Entity* self) {
 #ifndef VERSION_US
                         g_Dialogue.nextLineY += 16;
 #else
+#ifdef ZHTW_LINE_SPACING
+                        g_Dialogue.nextLineY += ZHTW_LINE_SPACING;
+#else
                         g_Dialogue.nextLineY += 12;
+#endif
 #endif
                     }
                     g_Dialogue.nextCharY++;
@@ -803,7 +814,11 @@ void EntityCutscene(Entity* self) {
         };
         D_pspeu_09299818 = nextChar;
 #elif defined(VERSION_US)
+#ifdef MOD_ZHTW
+        ZhtwDialogMove(&rect, g_Dialogue.nextCharX, vCoord, &g_Dialogue);
+#else
         MoveImage(&rect, g_Dialogue.nextCharX, vCoord);
+#endif
         g_Dialogue.nextCharX += 2;
 #endif
         break;

@@ -24,8 +24,14 @@ static void ModCharMenuInit(void) {
         return;
     }
     // two 16 px rows, centred on the five rows' box (y 100, 80 high)
+#if defined(MOD_ZHTW)
+    // zh-TW two MOD_ZHTW_MAIN_PITCH rows, centred on the five's
+    m->cursorY = m->unk1.y = 100 + (5 - 2) * MOD_ZHTW_MAIN_PITCH / 2;
+    m->cursorH = m->unk1.h = 2 * MOD_ZHTW_MAIN_PITCH;
+#else
     m->cursorY = m->unk1.y = 124;
     m->cursorH = m->unk1.h = 32;
+#endif
     if (g_MenuNavigation.cursorMain >= 2) {
         g_MenuNavigation.cursorMain = 0;
     }

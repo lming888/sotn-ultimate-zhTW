@@ -89,8 +89,16 @@ extern s16 g_CurSfxId22_23;
 void CmMain(MenuContext* ctx, s32 x, s32 y) {
     g_CurSfxId20_21 = 0;
     g_CurSfxId22_23 = 0;
+#if defined(MOD_ZHTW)
+    // zh-TW 2 glyphs each, centred, 17-dot rows (game_mod.h)
+    MenuDrawStr(PT(g_Commands, g_Pt_commands), x + MOD_ZHTW_MAIN_X(2),
+                y + MOD_ZHTW_MAIN_Y(0), ctx);
+    MenuDrawStr(
+        g_MenuStr[95], x + MOD_ZHTW_MAIN_X(2), y + MOD_ZHTW_MAIN_Y(1), ctx);
+#else
     MenuDrawStr(PT(g_Commands, g_Pt_commands), x + 6, y + 4, ctx);
     MenuDrawStr(g_MenuStr[95], x + 14, y + 20, ctx);
+#endif
 }
 
 // ATT: Richter's whip (src/ric/pl_whip.c), 32, or 64 while the flame whip
@@ -226,9 +234,18 @@ void CmStats(MenuContext* ctx) {
     MenuDrawStr(g_MenuStr[i], 260, 68, ctx);
 
     // ATT / DEF where Alucard's are, one ATT value (no hands)
+#if defined(MOD_ZHTW)
+    // zh-TW 攻擊力 / 防禦力 (SEL's strings) on their values' rows
+    MenuDrawStr(D_800A2D68[0], 248, 93, ctx);
+#else
     func_800F66BC(D_800A2D68[0], 248, 88, ctx, 1);
+#endif
     MenuDrawInt(Attack(), 248 + 76, 93, ctx);
+#if defined(MOD_ZHTW)
+    MenuDrawStr(D_800A2D68[1], 248, 114, ctx);
+#else
     func_800F66BC(D_800A2D68[1], 248, 108, ctx, 1);
+#endif
     MenuDrawInt(g_Status.defenseEquip, 248 + 76, 114, ctx);
 
     Label(7, g_Status.gold, 32, 112, 200, ctx);
@@ -288,8 +305,13 @@ extern u8 g_ChButtons2[];
 
 typedef struct {
     u8 n;    // rows
+#if defined(MOD_EASY_CMD)
+    u8 f[8];              // their actions (the default button's index)
+    const char* label[9]; // and label[n]: the Default buttons row's
+#else
     u8 f[5]; // their actions (the default button's index)
     const char* label[5];
+#endif
 } PadRows;
 
 static const char g_LAttack[] = _S("Attack");
@@ -303,6 +325,11 @@ static const char g_LKick[] = _S("Kick");
 static const char g_LBackdash[] = _S("Backdash");
 
 // MOD_PAD_CHAR order: Richter, the PSP Maria, the Saturn Maria
+#if defined(MOD_EASY_CMD)
+// zh-TW: near the end of the file, before the credit (its labels
+// after the other literals, so the B10 ids above keep their numbers)
+static const PadRows g_PadRows[3];
+#else
 static const PadRows g_PadRows[3] = {
     // src/ric: Square whip (Up + it: the subweapon), Cross, Triangle crash
     {3, {0, 2, 3}, {g_LAttack, g_LJump, g_LItemCrash}},
@@ -312,6 +339,7 @@ static const PadRows g_PadRows[3] = {
     // Triangle backdash
     {4, {0, 1, 2, 3}, {g_LShot, g_LKick, g_LJump, g_LBackdash}},
 };
+#endif
 
 // the info bar text for each System row (retail D_800A2D48[row + 1])
 static const u8 g_SysInfo[3] = {1, 4, 5};
@@ -320,6 +348,12 @@ static const char g_AssignAll[] = "Assign the function to each button．";
 
 // the buttons being edited (initialised: no .bss)
 static s32 g_Perm[8] = {-1};
+#if defined(MOD_EASY_CMD)
+// zh-TW: the buttons as they were when the cursor came to its row
+// g_PermRow (-1: the page just opened), what a change there exchanges with
+static s32 g_PermBase[8] = {-1};
+static s32 g_PermRow = -1;
+#endif
 
 static const PadRows* Rows(void) { return &g_PadRows[MOD_PAD_CHAR()]; }
 
@@ -366,6 +400,30 @@ static s32 PermStore(void) {
     return 1;
 }
 
+#if defined(MOD_EASY_CMD)
+// zh-TW: action f put on button b, from the buttons as they were when
+// the cursor came to its row (g_PermBase): the action that had b there takes
+// f's button there, the others keep theirs (no two actions ever share one;
+// stepping through the buttons moves no third action)
+static void PermPut(s32 f, s32 b) {
+    s32 g;
+
+    for (g = 0; g < 8; g++) {
+        g_Perm[g] = g_PermBase[g] == b ? g_PermBase[f] : g_PermBase[g];
+    }
+    g_Perm[f] = b;
+}
+
+// zh-TW: the Default buttons row: every action on its default button
+static void PermDefault(void) {
+    s32 f;
+
+    for (f = 0; f < 8; f++) {
+        g_Perm[f] = f;
+    }
+}
+#endif
+
 // MenuButtonConfigDraw (its positions)
 void CmBtnDraw(MenuContext* ctx) {
     const PadRows* r = Rows();
@@ -380,6 +438,10 @@ void CmBtnDraw(MenuContext* ctx) {
             MenuDrawChar(g_ChButtons2[b - 4], 0xC0 + 8 + 0x30 + b * 12, y, ctx);
         }
     }
+#if defined(MOD_EASY_CMD)
+    // zh-TW: under them the Default buttons row (no button)
+    MenuDrawStr(r->label[i], 0x98, 0x30 + i * 16, ctx);
+#endif
 #if defined(MOD_PTBR)
     func_800F5E68(
         ctx, g_MenuNavigation.cursorButtons, 0x98 - 2, 46, 0x59, 12, 4, 1);
@@ -393,8 +455,34 @@ void CmBtnDraw(MenuContext* ctx) {
 void CmBtnStep(void) {
     const PadRows* r = Rows();
 
+#if defined(MOD_EASY_CMD)
+    s32 row, b;
+
+    // zh-TW: Left / Right put the row's action on another button, the
+    // action that had it taking the row's own (PermPut); on the Default
+    // buttons row (the last) Cross puts every action back on its default
+    // button, the page staying open (Triangle leaves it, saving)
+    MenuHandleCursorInput(&g_MenuNavigation.cursorButtons, r->n + 1, 0);
+    row = g_MenuNavigation.cursorButtons;
+    if (row != g_PermRow) {
+        g_PermRow = row;
+        for (b = 0; b < 8; b++) {
+            g_PermBase[b] = g_Perm[b];
+        }
+    }
+    if (row < r->n) {
+        b = g_Perm[r->f[row]];
+        MenuHandleCursorInput(&b, 8, 5);
+        PermPut(r->f[row], b);
+    } else if (g_pads[0].tapped & PAD_MENU_SELECT) {
+        PermDefault();
+        PlaySfx(SFX_UI_CONFIRM);
+        return;
+    }
+#else
     MenuHandleCursorInput(&g_MenuNavigation.cursorButtons, r->n, 0);
     MenuHandleCursorInput(&g_Perm[r->f[g_MenuNavigation.cursorButtons]], 8, 5);
+#endif
     if (!(g_pads[0].tapped & PAD_MENU_BACK_ALT)) {
         return;
     }
@@ -422,13 +510,8 @@ void CmBtnStep(void) {
 #define MOD_STEP_BOX 0x10F
 #define SYS_ROWS 4 // Button set-up, Window color, Sound, Extra settings
 #define SYS_EXTRA 3
-// (16 px left of Alucard's popup and 16 wider: the Balance row's
-// "Ultimate" ends 64 px after VALUE_DX; user report 2026-11-17)
-#define POP_X 156
-#define POP_Y 92 // its row level with "Extra settings" (y 0x60)
-#define POP_W 184
-#define POP_H (4 + PopRows() * 16)
-#define VALUE_DX 112
+// the popup's rows and window (POP_*, VALUE_DX); the credit row
+#include "charmenu_layout.h"
 #define DUB_BITS (MOD_FLAG_PS1_DUB | MOD_FLAG_JP_DUB)
 #define IS_MARIA() (g_PlayableCharacter == PLAYER_MARIA)
 #define CDFILE_SD_RIH_VH 20 // g_LbaSdRihVh (src/dra/cd.c D_800ACC74)
@@ -478,7 +561,7 @@ static const char g_NUltimate[] = _S("Ultimate");
 
 // the popup's rows: Richter Costume (PS1 / Saturn), the Marias Version
 // (Saturn / PSP), as on their Player Select panels; the Balance (Classic /
-// Ultimate); then the Dub
+// Ultimate); then the Dub (charmenu_layout.h: the credit above)
 #define POP_BAL 1
 #define POP_DUB 2
 #if defined(MOD_PTBR)
@@ -493,8 +576,14 @@ static void PopLang(void) {
     PlaySfx(SFX_UI_MOVE);
     (*(void (**)(s32))MOD_PTBR_CODE)(1);
 }
-#else
+#elif !POP_CREDIT
 static s32 PopRows(void) { return 3; }
+#endif
+#if !POP_CREDIT
+// no credit row (MOD_ZHTW off, or MOD_PTBR): the row count through PopRows() as upstream, so
+// the code is the same (the off build's disc stays upstream's)
+#undef POP_ROWS
+#define POP_ROWS PopRows()
 #endif
 static s32 PopIsDub(void) { return g_PopRow == POP_DUB; }
 
@@ -665,12 +754,17 @@ static s32 DubCur(void) {
     return 0;
 }
 
+
+#if POP_CREDIT
+static const char* PopCredit(void);
+#endif
+
 // fully open: Up / Down pick, Left / Right / X change, Triangle / Circle
 // close
 static void PopInput(MenuContext* pop) {
     s32 v;
 
-    MenuHandleCursorInput(&g_PopRow, PopRows(), 0);
+    MenuHandleCursorInput(&g_PopRow, POP_ROWS, 0);
     if (g_pads[0].tapped & PAD_CROSS) {
         g_pads[0].repeat |= PAD_RIGHT;
     }
@@ -789,11 +883,22 @@ void CmSysStep(void) {
     case 0:
         r = Rows();
         PermLoad();
+#if defined(MOD_EASY_CMD)
+        // zh-TW: and the Default buttons row (the PSP Maria's nine
+        // end at 44 + 9 * 16 = 188, over the info bar's 193)
+        if (g_MenuNavigation.cursorButtons > r->n) {
+            g_MenuNavigation.cursorButtons = 0;
+        }
+        g_PermRow = -1;
+        g_Menus[MENU_DG_CFG_BUTTONS].cursorH =
+            g_Menus[MENU_DG_CFG_BUTTONS].unk1.h = (r->n + 1) * 16;
+#else
         if (g_MenuNavigation.cursorButtons >= r->n) {
             g_MenuNavigation.cursorButtons = 0;
         }
         g_Menus[MENU_DG_CFG_BUTTONS].cursorH =
             g_Menus[MENU_DG_CFG_BUTTONS].unk1.h = r->n * 16;
+#endif
         MenuShow(MENU_DG_CFG_BUTTONS);
         g_MenuStep = MENU_STEP_SYSTEM_BUTTONS;
         break;
@@ -814,7 +919,7 @@ void CmSysStep(void) {
         if (g_CostumeLoaded < 0) {
             g_CostumeLoaded = CostumeCur(); // (his files loaded)
         }
-        if (g_PopRow < 0 || g_PopRow >= PopRows()) {
+        if (g_PopRow < 0 || g_PopRow >= POP_ROWS) {
             g_PopRow = 0;
         }
         pop->cursorX = POP_X;
@@ -835,7 +940,7 @@ void CmSysStep(void) {
 // box's own (DRA draws it)
 s32 CmPopDraw(MenuContext* ctx) {
     s32 x = ctx->cursorX + 4;
-    s32 y = ctx->cursorY + 4;
+    s32 y = ctx->cursorY + POP_TEXT_Y(0);
     s32 v;
 
     if (ctx->cursorW != POP_W) {
@@ -845,6 +950,10 @@ s32 CmPopDraw(MenuContext* ctx) {
         PopReset(ctx);
         return 1;
     }
+#if POP_CREDIT
+    D_8013784C = 0;
+    MenuDrawStr(PopCredit(), x, ctx->cursorY + POP_TEXT_Y(-1), ctx);
+#endif
     D_8013784C = SwapLocked(); // (grey: locked)
     if (IS_MARIA()) {
         MenuDrawStr(PT(g_LVersion, g_Pt_version), x, y, ctx);
@@ -869,8 +978,8 @@ s32 CmPopDraw(MenuContext* ctx) {
     MenuDrawStr(PT(_S("Language"), g_ModPtbrLangLabel), x, y, ctx);
     MenuDrawStr(g_ModPtbrLangName[MOD_PTBR_BLOB[2] & 1], x + VALUE_DX, y, ctx);
 #endif
-    func_800F5E68(
-        ctx, g_PopRow, ctx->cursorX + 2, ctx->cursorY + 2, POP_W - 4, 12, 4, 1);
+    func_800F5E68(ctx, g_PopRow, ctx->cursorX + 2, ctx->cursorY + POP_BOX_Y(0),
+                  POP_W - 4, 12, 4, 1);
     return 1;
 }
 
@@ -880,7 +989,8 @@ s32 CmPopDraw(MenuContext* ctx) {
 // info bar's font (rendered into a row slot, as his spell names), the input
 // in the 8x8 font with their own buttons (Button set-up), and the cost.
 // Their item crashes are all listed (Richter's flame whip, his crash with
-// no subweapon, is left out). More rows than the window's 8 scroll.
+// no subweapon, is left out; zh-TW builds list it: Easy
+// commands' Down twice + Square). More rows than the window's 8 scroll.
 //
 // (Their texts: no ':' ',' or apostrophe, which the info bar's font draws
 // as a star.)
@@ -898,6 +1008,13 @@ s32 CmPopDraw(MenuContext* ctx) {
 #define NB 0xFF // no button
 #define K_MP 1
 #define K_HEART 2
+#if defined(MOD_ZHTW)
+// the MP label's x: 魔力 (24 dots) ends at 300, where a
+// three-digit cost starts (the Saturn Maria's 100 / 120 / 150)
+#define CMD_MP_X 276
+#else
+#define CMD_MP_X 284
+#endif
 
 void MenuDrawImg(MenuContext* ctx, s32 x, s32 y, s32 w, u32 h, s32 u, s32 v,
                  s32 idx, s32 unk2, bool disableTexShade, s32 unk4);
@@ -928,59 +1045,125 @@ static const char g_NSlideKick[] = "Slide kick";
 static const char g_IHigh[] = "Leap high into the air";
 static const char g_ISlide[] = "Slide along the ground";
 static const char g_ICrash[] = "Item crash with its subweapon";
+#if defined(MOD_EASY_CMD)
+// zh-TW builds: Easy commands' inputs (src/ric and src/maria
+// pl_main.c, simple_cmd.h) where the game's own were, CMD_EASY(the game's,
+// Easy commands'). The buttons by action, as everywhere here: Richter's
+// Circle is action 1 (no row of his in the Button set-up; it takes a button
+// left over, which pads.c ModPadRemap reads as Circle in play). The
+// single-button moves on the shoulder buttons' actions (src/dra
+// g_ButtonMask: R2 4, L1 5, R1 6, L2 7; simple_cmd.h SC_PAD_*); each move
+// its own name and info line (the names and infos the characters shared
+// before: each character's own string where the zh-TW text differs; the two
+// uppercuts' line one string, g_IRise)
+static const char g_CUp2[] = _S("↑↑");
+static const char g_CDown2[] = _S("↓↓");
+static const char g_IRise[] = "A thunderous rising strike";
+static const char g_IBeasts[] = "The four spirits appear to destroy";
+static const char g_CmdTitle[] = _S("Fighting arts");
+#define CMD_EASY(game, easy) easy
+#else
+#define CMD_EASY(game, easy) game
+#endif
 
 // src/ric: pl_main.c CheckBladeDashInput / CheckHighJumpInput,
 // pl_collision.c (Down + Cross), pl_steps.c (Cross early in the slide);
-// crash costs: assets/ric/subweapons.yaml (each subweapon's crashid)
+// crash costs: assets/ric/subweapons.yaml (each subweapon's crashid). Easy
+// commands: Circle the blade dash, R1 the high jump (衝天), L1 the flame whip
+// (RicTryFlameWhip: 15 hearts)
 static const CmdRow g_CmdRic[] = {
-    {g_CBlade, g_NBlade, "Dash forward with the whip", 0, NB, 0},
-    {g_CHigh, g_NHigh, g_IHigh, 2, NB, 0},
+    {CMD_EASY(g_CBlade, g_CNone), g_NBlade, "Dash forward with the whip",
+     CMD_EASY(0, 1), NB, 0},
+    {CMD_EASY(g_CHigh, g_CNone), g_NHigh, g_IHigh, CMD_EASY(2, 6), NB, 0},
     {g_CDown, g_NSlide, g_ISlide, 2, NB, 0},
     {g_CSlide, g_NSlideKick, "Jump early in a slide to kick", 2, NB, 0, 0},
-    {g_CNone, "Dagger crash", NULL, 3, NB, K_HEART, 10},
-    {g_CNone, "Axe crash", NULL, 3, NB, K_HEART, 10},
-    {g_CNone, "Hydro storm", NULL, 3, NB, K_HEART, 15},
-    {g_CNone, "Cross crash", NULL, 3, NB, K_HEART, 20},
-    {g_CNone, "Bible crash", NULL, 3, NB, K_HEART, 15},
-    {g_CNone, "Stopwatch crash", NULL, 3, NB, K_HEART, 20},
-    {g_CNone, "Rebound crash", NULL, 3, NB, K_HEART, 10},
-    {g_CNone, "Vibhuti crash", NULL, 3, NB, K_HEART, 10},
-    {g_CNone, "Agunea crash", NULL, 3, NB, K_HEART, 20},
+#if defined(MOD_EASY_CMD)
+    {g_CNone, "Flame whip", "Set the whip ablaze to raise its attack", 5, NB,
+     K_HEART, 15},
+#endif
+    {g_CNone, "Dagger crash",
+     CMD_EASY(NULL, "Throws a storm of knives straight ahead"), 3, NB, K_HEART,
+     10},
+    {g_CNone, CMD_EASY("Axe crash", "Whirling axe crash"),
+     CMD_EASY(NULL, "Many great axes spin around him"), 3, NB, K_HEART, 10},
+    {g_CNone, "Hydro storm",
+     CMD_EASY(NULL, "A holy downpour over the whole screen"), 3, NB, K_HEART,
+     15},
+    {g_CNone, "Cross crash",
+     CMD_EASY(NULL, "A huge cross rises and shines holy light"), 3, NB, K_HEART,
+     20},
+    {g_CNone, "Bible crash",
+     CMD_EASY(NULL, "Books circle him and fire beams of light"), 3, NB, K_HEART,
+     15},
+    {g_CNone, "Stopwatch crash",
+     CMD_EASY(NULL, "A barrier freezes every foe in time"), 3, NB, K_HEART, 20},
+    {g_CNone, "Rebound crash",
+     CMD_EASY(NULL, "Many stones bounce from wall to wall"), 3, NB, K_HEART,
+     10},
+    {g_CNone, "Vibhuti crash",
+     CMD_EASY(NULL, "Sacred ash sets a wide area ablaze"), 3, NB, K_HEART, 10},
+    {g_CNone, "Agunea crash",
+     CMD_EASY(NULL, "Bolts of lightning cross to strike foes"), 3, NB, K_HEART,
+     20},
 };
 
 // src/maria (pl_main.c, pl_collision.c); crash costs:
 // assets/maria/subweapons.yaml. Her thrown subweapon is kept as Richter's
-// id outside her code (src/maria_psp/mar2.c Mar2MariaToRic)
+// id outside her code (src/maria_psp/mar2.c Mar2MariaToRic). Easy commands:
+// R2 the blade dash the way she faces, L2 the high jump (昇龍拳: a string of
+// its own, Richter's is 衝天)
 static const CmdRow g_CmdMarPsp[] = {
     {g_CNone, "Dash right", "Dash to the right", 6, NB, 0},
     {g_CNone, "Dash left", "Dash to the left", 5, NB, 0},
-    {g_CBlade, g_NBlade, "A dashing attack", 0, NB, 0},
-    {g_CHigh, g_NHigh, g_IHigh, 2, NB, 0},
-    {g_CDown, g_NSlide, g_ISlide, 2, NB, 0},
-    {g_CNone, "Cardinal crash", NULL, 3, NB, K_HEART, 25},
-    {g_CNone, "Cat crash", NULL, 3, NB, K_HEART, 15},
-    {g_CNone, "Turtle crash", NULL, 3, NB, K_HEART, 20},
-    {g_CNone, "Dragon crash", NULL, 3, NB, K_HEART, 50},
-    {g_CNone, "Doll crash", NULL, 3, NB, K_HEART, 8},
+    {CMD_EASY(g_CBlade, g_CNone), CMD_EASY(g_NBlade, "Light spin rush"),
+     "A dashing attack", CMD_EASY(0, 4), NB, 0},
+    {CMD_EASY(g_CHigh, g_CNone), CMD_EASY(g_NHigh, "Shoryuken"),
+     CMD_EASY(g_IHigh, g_IRise), CMD_EASY(2, 7), NB, 0},
+    {g_CDown, CMD_EASY(g_NSlide, "Swallow slide"),
+     CMD_EASY(g_ISlide, "A fast slide low to the ground"), 2, NB, 0},
+    {g_CNone, "Cardinal crash",
+     CMD_EASY(NULL, "All four spirits pound the whole screen"), 3, NB, K_HEART,
+     25},
+    {g_CNone, CMD_EASY("Cat crash", "Tiger roar crash"),
+     CMD_EASY(NULL, "The great cat leaps ahead to maul"), 3, NB, K_HEART, 15},
+    {g_CNone, "Turtle crash",
+     CMD_EASY(NULL, "The turtle raises an unbreakable wall"), 3, NB, K_HEART,
+     20},
+    {g_CNone, "Dragon crash",
+     CMD_EASY(NULL, "The dragon calls lightning down on all"), 3, NB, K_HEART,
+     50},
+    {g_CNone, "Doll crash",
+     CMD_EASY(NULL, "A doll's chant restores her strength"), 3, NB, K_HEART, 8},
 };
 
 // src/maria_saturn: mar_specials.h (inputs, then Shot or Kick; MP
 // mar_sp_cost), mar_attacks.h (charge, dive kick, slide kick), the high
-// jump's 4 MP uppercut; Triangle backdash (ric_mod_maria.h)
+// jump's 4 MP uppercut; Triangle backdash (ric_mod_maria.h). Easy commands
+// (src/ric pl_main.c g_MarSatSimpleCmd): L1 the Knuckle, Up / Down twice +
+// Square Genbu / Byakko, + X Seiryuu / Suzaku, Up twice + Kick the Four
+// Beasts, R1 the uppercut (昇龍拳)
 static const CmdRow g_CmdMarSat[] = {
-    {_S("↓↘→"), "Guardian knuckle", "Summons the Guardian Knuckle", 0, 1, K_MP,
-     40},
-    {_S("←↖↑↗→"), "Genbu", "Summons the Black Tortoise", 0, 1, K_MP, 80},
-    {_S("↑↓↘→"), "Byakko", "Summons the White Tiger", 0, 1, K_MP, 100},
-    {_S("←→↘↓↙←→"), "Seiryuu", "Summons the Azure Dragon", 0, 1, K_MP, 120},
-    {_S("↑ため↗→↘↓"), "Suzaku", "Summons the Vermilion Bird", 0, 1, K_MP, 60},
-    {_S("↑↗→↘↓↙←↖↑ため↓"), "Four beasts", "Hold the last Up then Down", 0, 1,
-     K_MP, 150},
+    {CMD_EASY(_S("↓↘→"), g_CNone), "Guardian knuckle",
+     "Summons the Guardian Knuckle", CMD_EASY(0, 5), CMD_EASY(1, NB), K_MP, 40},
+    {CMD_EASY(_S("←↖↑↗→"), g_CUp2), CMD_EASY("Genbu", "Tortoise guard"),
+     "Summons the Black Tortoise", 0, CMD_EASY(1, NB), K_MP, 80},
+    {CMD_EASY(_S("↑↓↘→"), g_CDown2), CMD_EASY("Byakko", "Tiger raid"),
+     "Summons the White Tiger", 0, CMD_EASY(1, NB), K_MP, 100},
+    {CMD_EASY(_S("←→↘↓↙←→"), g_CUp2), CMD_EASY("Seiryuu", "Rising dragon"),
+     "Summons the Azure Dragon", CMD_EASY(0, 2), CMD_EASY(1, NB), K_MP, 120},
+    {CMD_EASY(_S("↑ため↗→↘↓"), g_CDown2), CMD_EASY("Suzaku", "Phoenix strike"),
+     "Summons the Vermilion Bird", CMD_EASY(0, 2), CMD_EASY(1, NB), K_MP, 60},
+    {CMD_EASY(_S("↑↗→↘↓↙←↖↑ため↓"), g_CUp2),
+     CMD_EASY("Four beasts", "Four spirits strike"),
+     CMD_EASY("Hold the last Up then Down", g_IBeasts), CMD_EASY(0, 1),
+     CMD_EASY(1, NB), K_MP, 150},
     {g_CHold, "Charge shot", "Charge longer for a stronger shot", 0, NB, K_MP,
      10},
-    {g_CHigh, "Uppercut", "A rising uppercut", 2, NB, K_MP, 4},
+    {CMD_EASY(g_CHigh, g_CNone), "Uppercut",
+     CMD_EASY("A rising uppercut", g_IRise), CMD_EASY(2, 6), NB, K_MP, 4},
     {g_CDown, "Dive kick", "In the air after both jumps", 2, NB, 0},
-    {g_CRun, g_NSlideKick, "Kick while running", 1, NB, 0},
+    {g_CRun, CMD_EASY(g_NSlideKick, "Godspeed kick"), "Kick while running", 1,
+     NB, 0},
     {g_CNone, "Backdash", "Leap backward", 3, NB, 0},
 };
 
@@ -1061,7 +1244,12 @@ void CmCmdDraw(MenuContext* ctx) {
     const CmdRow* r;
     s32 i, v, x, y, c;
 
+#if defined(MOD_EASY_CMD)
+    // zh-TW: the list's title 戰技, the main box's row 奧義 (g_Commands)
+    MenuDrawStr(g_CmdTitle, 104, 40, ctx);
+#else
     MenuDrawStr(PT(g_Commands, g_Pt_commands), 104, 40, ctx);
+#endif
     for (v = 0; v < CMD_ROWS && g_CmdTop + v < l->n; v++) {
         i = g_CmdTop + v;
         r = &l->rows[i];
@@ -1078,13 +1266,16 @@ void CmCmdDraw(MenuContext* ctx) {
             x += 8;
         }
         x = CmdBtn(r->btn, x, y, ctx);
+#if !defined(MOD_EASY_CMD)
+        // zh-TW: one button a row (Easy commands' rows have no btn2)
         if (r->btn2 != NB) {
             MenuDrawChar(CH('o'), x, y, ctx);
             MenuDrawChar(CMD_OR_2, x + 8, y, ctx);
             CmdBtn(r->btn2, x + 16, y, ctx);
         }
+#endif
         if (r->kind == K_MP) {
-            MenuDrawStr(g_MenuStr[13], 284, y, ctx);
+            MenuDrawStr(g_MenuStr[13], CMD_MP_X, y, ctx);
         } else if (r->kind == K_HEART) {
             MenuDrawStr(g_MenuStr[14], 264, y, ctx);
         }
@@ -1162,3 +1353,50 @@ void CmCmdStep(void) {
         g_CmdOpen = 0;
     }
 }
+
+#if defined(MOD_EASY_CMD)
+// zh-TW: the Button set-up's rows (declared above, MOD_PAD_CHAR
+// order): each character's actions, the single-button moves' too
+// (simple_cmd.h SC_PAD_*: his and the Saturn Maria's R1 / L1, the PSP
+// Maria's R2 / L2) and the PSP Maria's Circle (src/maria pl_main.c's
+// sub-weapon switch reads g_pads[0].pressed, after pads.c ModPadRemap), then
+// the Default buttons row (label[n]). Alucard's page (DRA's) as it was.
+// After the file's other literals, before the credit's (kept last): the B10
+// ids above keep their numbers
+static const char g_LBlade[] = _S("Blade dash");
+static const char g_LHigh[] = _S("High jump");
+static const char g_LWhip[] = _S("Flame whip");
+static const char g_LSwitch[] = _S("Switch subweapon");
+static const char g_LSpin[] = _S("Light spin rush");
+static const char g_LRise[] = _S("Uppercut"); // both Marias' 昇龍拳
+static const char g_LKnuckle[] = _S("Guardian knuckle");
+static const char g_LDefault[] = _S("Default buttons");
+static const PadRows g_PadRows[3] = {
+    // src/ric: Square whip, Cross, Triangle crash, Circle the blade dash
+    // (襲爪雷斬), R1 the high jump (衝天), L1 the flame whip (熾炎鞭)
+    {6,
+     {0, 2, 3, 1, 6, 5},
+     {g_LAttack, g_LJump, g_LItemCrash, g_LBlade, g_LHigh, g_LWhip,
+      g_LDefault}},
+    // src/maria: the same three, R1 / L1 dash, Circle the sub-weapon switch,
+    // R2 the blade dash (流光旋衝), L2 the high jump (昇龍拳)
+    {8,
+     {0, 2, 3, 6, 5, 1, 4, 7},
+     {g_LAttack, g_LJump, g_LCrash, g_LDashR, g_LDashL, g_LSwitch, g_LSpin,
+      g_LRise, g_LDefault}},
+    // maria_saturn: Square shot, Circle kick, Cross, Triangle backdash, R1
+    // the uppercut (昇龍拳), L1 the Guardian Knuckle (雷韌拳)
+    {6,
+     {0, 1, 2, 3, 6, 5},
+     {g_LShot, g_LKick, g_LJump, g_LBackdash, g_LRise, g_LKnuckle, g_LDefault}},
+};
+#endif
+
+#if POP_CREDIT
+// zh-TW: the credit row's text (as Alucard's popup, sysopt.c
+// SysOptCredit); its translation is B10.tsv's row of this literal. Last in
+// the file: the zh-TW extraction numbers charmenu.c's string literals in
+// order (zhtw_extract.py c_literals, the B10 ids), so the ones above keep
+// their numbers
+static const char* PopCredit(void) { return _S("Proofreading credit"); }
+#endif

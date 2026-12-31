@@ -3,6 +3,11 @@
 # Saturn port mod: build the modded PS1 disc and run every safety check.
 # Copies the result to MOD_OUT (default build/sotn_ultimate.bin).
 set -euo pipefail
+# the zh-TW build and the PT-BR side project share the heap block (0x801F0000)
+if [ "${MOD_ZHTW:-0}" = 1 ] && [ "${MOD_PTBR:-0}" = 1 ]; then
+    echo "FAIL MOD_ZHTW and MOD_PTBR cannot both be on" >&2
+    exit 1
+fi
 # Go and Rust may live in the user's home; make sure they are on PATH
 if [ -f ~/.profile ]; then source ~/.profile; fi
 cd "$(dirname "$0")/../../.."
@@ -17,6 +22,9 @@ export SOTN_MOD_NO_DIRT=1
 [ -f mods/sotn-ultimate/include/mod_ptbr_build.h ] ||
     printf '// Written by mods/sotn-ultimate/tools/build_ptbr.py --header\n' \
         > mods/sotn-ultimate/include/mod_ptbr_build.h
+[ -f mods/sotn-ultimate/include/mod_zhtw_build.h ] ||
+    printf '// Written by mods/sotn-ultimate/tools/build_zhtw.py --header (MOD_ZHTW=1: the zh-TW build)\n' \
+        > mods/sotn-ultimate/include/mod_zhtw_build.h
 
 # Run a noisy build step with its output kept in build/us/mod_step.log: on a
 # failure show its errors (else its tail) and stop; compile errors printed by
@@ -183,6 +191,26 @@ python3 mods/sotn-ultimate/tools/gen_jp_sd.py
 python3 mods/sotn-ultimate/tools/gen_saturn_balance.py
 
 .venv/bin/python mods/sotn-ultimate/tools/build_ptbr.py --header
+.venv/bin/python mods/sotn-ultimate/tools/build_zhtw.py --header
+# zh-TW: the title flow's art in Chinese (the main menu's buttons, Name / Place,
+# PRESS START): build/us/F_SEL.BIN and F_TITLE1.BIN, which the disc takes over
+# the retail files (same sizes). After build_ptbr.py --header: without MOD_PTBR
+# it deletes those two, so a build without MOD_ZHTW gets the retail ones back.
+# SEL's src/st/sel/mod_sel_art_zhtw.h: the Sound mode button in Chinese, and
+# where the titles' pictures are in F_SEL (u v w h); src/st/sel/mod_charsel_gfx_zhtw.h:
+# gen_title_portraits.py's mod_charsel_gfx.h with the Player select header in Chinese
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    .venv/bin/python mods/sotn-ultimate/tools/zh_sel_art.py \
+        --out build/us/mod/zh_sel_art --install build/us \
+        --header src/st/sel/mod_sel_art_zhtw.h \
+        --charsel-gfx src/st/sel/mod_charsel_gfx.h src/st/sel/mod_charsel_gfx_zhtw.h
+fi
+# zh-TW: the area name banners and NO1's elevator card in Chinese, drawn from
+# the retail overlays (disks/us); a longer one than the English goes into its
+# overlay's rodata: src/st/{no1,top,st0}/mod_stage_name_zhtw.h (--apply below)
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    .venv/bin/python mods/sotn-ultimate/tools/zh_stage_name_art.py --header src/st
+fi
 
 # Build, then rebalance DRA's two pads: MOD_DATA_PAD keeps sound_data (and
 # g_SfxScripts) at its retail address, MOD_DRA_PAD keeps the BSS there.
@@ -223,6 +251,13 @@ if [ -n "$pad" ]; then
     fi
     sed -i "s/#define MOD_DRA_PAD [0-9]*/#define MOD_DRA_PAD $pad/" src/dra/42398.c
     echo "MOD_DRA_PAD -> $pad"
+fi
+# MOD_ZHTW (game_mod.h's MOD_RIC_NOBSS): RIC.BIN without its BSS (0 to its retail 116 sectors
+# instead), or the Easy commands push it past them
+# (src/ric/pl_main.c zeroes the BSS at the first init after a load); before
+# RIC2.BIN and the other costume files are made from it
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    python3 -I mods/sotn-ultimate/tools/ric_nobss.py --cut || exit 1
 fi
 # the PSP English script into the built overlays (before BO6RIC2 copies BO6)
 if [ "$MOD_PSP_DUB" = 1 ]; then
@@ -265,7 +300,8 @@ fi
 .venv/bin/python mods/sotn-ultimate/tools/build_ric2.py
 # boss Richter in that coat: build/us/BO6RIC2.BIN (BO6.BIN + the RIC2 sheet)
 .venv/bin/python mods/sotn-ultimate/tools/build_bo6ric2.py
-# ... and the kneeling Richter after Shaft's orb (TOP): g_ModTopRic2
+# ... and the kneeling Richter after Shaft's orb (TOP): g_ModTopRic2 (again
+# after the last link below)
 (cd mods/sotn-ultimate/tools && python3 build_topric2.py)
 # the Saturn's playable Maria: build/us/MARIA.BIN (src/ric + -DMOD_MARIA_SAT);
 # her packed graphics only when the generator or Saturn data changed (slow)
@@ -305,13 +341,32 @@ bash mods/sotn-ultimate/tools/build_cenp.sh
 # her Saturn HUD art in F_GAME2's empty VRAM: build/us/F_GAME2.BIN
 .venv/bin/python mods/sotn-ultimate/tools/gen_mar_hud.py
 .venv/bin/python mods/sotn-ultimate/tools/build_ptbr.py --apply
+# zh-TW: Now Loading and Richter's name in Chinese, the HP circle's letters bright green: writes
+# build/us/F_GAME.BIN (build_ptbr.py --header above removes it again in a build
+# without MOD_ZHTW) and patches gen_mar_hud.py's build/us/F_GAME2.BIN
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    .venv/bin/python mods/sotn-ultimate/tools/zh_game_art.py --install build/us
+fi
+# zh-TW: the title screen's picture, made from the builder's discs: build/us/F_TITLE0.BIN (same size; the disc
+# takes it over the retail one). MOD_ZHTW off: an earlier zh-TW run's copy removed
+.venv/bin/python mods/sotn-ultimate/tools/zh_title_cover.py --install build/us
+# zh-TW: the Game Over quote in Chinese: build/us/F_GO.BIN (same size; MOD_ZHTW off: an
+# earlier zh-TW run's copy removed)
+.venv/bin/python mods/sotn-ultimate/tools/zh_gameover_art.py --install build/us
 # the pause menu System screen's "Ultimate settings" (Alucard games): code
 # after Alucard's sprites in build/us/ARC_F2.BIN (mods/sotn-ultimate/src/menu/sysopt.c),
-# against DRA's addresses (checked again after make disk below)
+# against DRA's addresses (checked again after make disk below). Both before
+# build_zhtw.py --apply: it writes their rows into their copies in ARC_F2.BIN,
+# read from this run's sysopt.bin / charmenu.bin (after a build with the other
+# MOD_ZHTW the old ones have other rows and --apply failed; build_sysopt.sh
+# makes ARC_F2.BIN again from the retail ARC_F.BIN, so it must not come after)
 bash mods/sotn-ultimate/tools/build_sysopt.sh
 # Richter's / the Marias' pause menu drawing (Ultimate balance), read into
 # g_Pix[1] when it opens: after ARC_F2.BIN loaded part (src/menu/charmenu.c)
 bash mods/sotn-ultimate/tools/build_charmenu.sh
+.venv/bin/python mods/sotn-ultimate/tools/build_zhtw.py --apply
+# the banners into the overlays (MOD_ZHTW off: an earlier zh-TW run's put back)
+.venv/bin/python mods/sotn-ultimate/tools/zh_stage_name_art.py --apply
 # Richter in the coat in the endings: build/us/SELRIC2.BIN (SEL.BIN + the
 # RIC2 art); made again below from the final SEL
 (cd mods/sotn-ultimate/tools && python3 build_selric2.py)
@@ -340,8 +395,33 @@ if [ "$MOD_PSP_DUB" = 1 ]; then
     python3 mods/sotn-ultimate/tools/psp_script.py --check
     python3 mods/sotn-ultimate/tools/prologue_scroll.py --check
 fi
+# zh-TW: make disk may have rebuilt DRA.BIN (or MONSTER2.BIN): the strings and
+# the blob again, and the image again unless nothing had to be written
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    out=$(.venv/bin/python mods/sotn-ultimate/tools/build_zhtw.py --apply)
+    echo "$out"
+    if ! echo "$out" | grep -q "^already applied"; then
+        VERSION=us quiet ./sotn.sh disk
+    fi
+fi
+# the same for the banners (make disk may have relinked their overlays)
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    out=$(.venv/bin/python mods/sotn-ultimate/tools/zh_stage_name_art.py --apply)
+    echo "$out"
+    if ! echo "$out" | grep -q "already applied"; then
+        VERSION=us quiet ./sotn.sh disk
+    fi
+fi
 # SELRIC2 from the final SEL (relinked and patched above)
 out=$(cd mods/sotn-ultimate/tools && python3 build_selric2.py)
+echo "$out"
+if echo "$out" | grep -q changed; then
+    VERSION=us quiet ./sotn.sh disk
+fi
+# TOP's coat (g_ModTopRic2) once more, after the last link: a relink of TOP (the
+# "building again" run above, any make step) leaves the block all zero, and
+# --check below fails on that
+out=$(cd mods/sotn-ultimate/tools && python3 build_topric2.py)
 echo "$out"
 if echo "$out" | grep -q changed; then
     VERSION=us quiet ./sotn.sh disk
@@ -350,6 +430,11 @@ fi
 python3 mods/sotn-ultimate/tools/fix_sector_headers.py build/sotn.us.bin
 # cd.c's / SEL's literal sector numbers (not from lba_us.h) vs the image
 python3 mods/sotn-ultimate/tools/check_cd_lba.py build/sotn.us.bin
+# the image's RIC.BIN / RIC2.BIN without the BSS (a ninja run in
+# make disk that made RIC.BIN again would have put it back)
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    python3 -I mods/sotn-ultimate/tools/ric_nobss.py --check || exit 1
+fi
 
 bash mods/sotn-ultimate/tools/check_dra_layout.sh
 # MARIA2.BIN was linked against DRA symbols (build/us/mod/mar2/mod_syms.txt:
@@ -397,7 +482,22 @@ if [ "$pix" != "$(cat build/us/mod/charmenu/addr.txt)" ]; then
     exit 1
 fi
 echo "OK   charmenu DRA symbols ($(wc -l < build/us/mod/charmenu/syms.txt))"
-bash mods/sotn-ultimate/tools/check_no_dirt.sh
+# zh-TW: DRA.BIN is dra.elf with the translated strings written over it, and the overlay BINs
+# hold theirs (build_zhtw.py --apply); in both builds --check also looks at TOP's coat
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    .venv/bin/python mods/sotn-ultimate/tools/build_zhtw.py --check
+else
+    .venv/bin/python mods/sotn-ultimate/tools/build_zhtw.py --check
+    bash mods/sotn-ultimate/tools/check_no_dirt.sh
+fi
+# the banners: the Chinese ones in place (off: the retail images and entries)
+.venv/bin/python mods/sotn-ultimate/tools/zh_stage_name_art.py --check
+# Now Loading / Richter's name / the HP letters: the Chinese build's (off: none of them)
+.venv/bin/python mods/sotn-ultimate/tools/zh_game_art.py --check --install build/us
+# the title's picture: the Chinese build's (off: none)
+.venv/bin/python mods/sotn-ultimate/tools/zh_title_cover.py --check --install build/us
+# the Game Over quote: the Chinese build's (off: none)
+.venv/bin/python mods/sotn-ultimate/tools/zh_gameover_art.py --check --install build/us
 python3 mods/sotn-ultimate/tools/check_stage_data.py
 if [ "$MOD_PSP_DUB" = 1 ]; then
     python3 mods/sotn-ultimate/tools/check_psp_dub.py
@@ -409,6 +509,12 @@ python3 mods/sotn-ultimate/tools/check_menu_text.py
 python3 mods/sotn-ultimate/tools/check_abs_syms.py || true
 echo "--- files that differ from retail:"
 sha1sum -c config/check.us.sha 2>/dev/null | grep -v ": OK$" || true
+
+# zh-TW: 300 silent XA sectors at the end of the disc (file 0xFE, which no voice or music
+# uses): the JP dub's last lines are read past the image's end otherwise (off: upstream's image)
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    python3 mods/sotn-ultimate/tools/pad_disc_tail.py build/sotn.us.bin 300
+fi
 
 # an emulator holding the disc open blocks the copy: write a second name
 if ! cp build/sotn.us.bin "$OUT" 2>/dev/null; then

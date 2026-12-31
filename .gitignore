@@ -56,9 +56,14 @@ src/**/mod_sconce.h
 src/**/mod_*_sfx.h
 src/st/no3/mod_horse.h
 src/st/sel/mod_charsel_gfx.h
+src/st/sel/mod_charsel_gfx_zhtw.h
 src/st/sel/mod_charmenu_portraits.h
 src/st/sel/mod_sel_soundmode_gfx.h
+src/st/sel/mod_sel_art_zhtw.h
+src/st/*/mod_stage_name_zhtw.h
 src/st/sel/mod_dub_text.h
+src/st/sel/mod_dub_text_zhtw.h
+src/st/sel/mod_credits_zhtw.h
 src/st/sel/mod_jp_xa.h
 src/st/lib/mod_bestiary.h
 src/dra/mod_psp_xa.h
@@ -72,6 +77,7 @@ mods/sotn-ultimate/tools/builder/web/*.generated.html
 mods/sotn-ultimate/tools/gdn_ps1_tiles/*.png
 mods/sotn-ultimate/tools/prs_ps1_tiles/*.png
 /mods/sotn-ultimate/include/mod_ptbr_build.h
+/mods/sotn-ultimate/include/mod_zhtw_build.h
 /src/st/lib/mod_ptbr_lib.h
 /src/st/lib/mod_ptbr_lib_text.h
 /mods/sotn-ultimate/src/menu/mod_ptbr_sysopt.h

@@ -209,6 +209,7 @@ static void MarVramCheck(void) {
 
 // ---------------------------------------------------------------- input
 
+#if !defined(MOD_EASY_CMD)
 #define MU 1
 #define MD 2
 #define MF 4
@@ -240,12 +241,15 @@ static u8 mar_seq_beasts[] = {
 static u8* mar_seqs[] = {mar_seq_byakko,  mar_seq_genbu,  mar_seq_seiryu,
                          mar_seq_knuckle, mar_seq_suzaku, mar_seq_beasts};
 static u8 mar_seq_move[] = {2, 1, 3, 0, 4, 5};
+#endif
 static u8 mar_sp_cost[] = {40, 80, 100, 120, 60, 150}; // 060C7B30
+#if !defined(MOD_EASY_CMD)
 static struct {
     s16 state;
     s16 timer;
     s16 facing;
 } mar_combo[6];
+#endif
 
 static AnimationFrame* mar_sp_anims[] = {
     mar_anim_sp_knuckle, mar_anim_sp_genbu,  mar_anim_sp_byakko,
@@ -254,6 +258,7 @@ static u8 mar_sp_bps[] = {
     BP_MAR_KNUCKLE, BP_MAR_GENBU,  BP_MAR_BYAKKO,
     BP_MAR_SEIRYU,  BP_MAR_SUZAKU, BP_MARIA_POWERS_APPLIED};
 
+#if !defined(MOD_EASY_CMD)
 static u32 MarDir(s32 m, s32 facing) {
     u32 r = 0;
 
@@ -271,6 +276,7 @@ static u32 MarDir(s32 m, s32 facing) {
     }
     return r;
 }
+#endif
 
 static s32 MarCountEnt(s32 id) {
     Entity* e;
@@ -339,6 +345,35 @@ static void MarSetSpecial(s32 n) {
     RicCreateEntFactoryFromEntity(g_CurrentEntity, mar_sp_bps[n], 0);
 }
 
+#if defined(MOD_EASY_CMD)
+// Easy commands' specials (src/ric/pl_main.c
+// MarSatSimpleTry, MarTryKnuckle: where and with the button its row says):
+// move (mar_sp_cost's) as the game's own command's last step started it (as
+// upstream) when she may and has its MP; returns 1 done (its MP taken;
+// Suzaku with two on screen already: taken, no third, as the Saturn), 0 not,
+// -1 her head under a ceiling (unk72)
+s32 MarTrySpecial(s32 move) {
+    if (g_Player.unk72) {
+        return -1;
+    }
+    if (g_Player.unk46) {
+        return 0;
+    }
+    if (move == 5 && g_Player.timers[PL_T_INVINCIBLE_SCENE]) {
+        return 0;
+    }
+    if (mar_sp_cost[move] > g_Status.mp) {
+        return 0;
+    }
+    g_Status.mp -= mar_sp_cost[move];
+    if (move != 4 || MarCountEnt(E_MAR_SUZAKU) < 2) {
+        MarSetSpecial(move);
+    }
+    return 1;
+}
+
+#endif
+#if !defined(MOD_EASY_CMD)
 static s32 MarCheckCombo(s32 i) {
     u8* seq = mar_seqs[i];
     u32 pressed =
@@ -456,6 +491,7 @@ void MarCheckSpecials(void) {
         }
     }
 }
+#endif
 
 // ---------------------------------------------------------------- steps
 

@@ -1,0 +1,63 @@
+# A2 魔導具（Relic）名稱與說明（DRA）譯文；名稱前的半形空格是選單錯位排版用，照原文保留
+A2.dra.relic_000_name	 化蝠之術
+A2.dra.relic_000_desc	按R1變身為蝙蝠
+A2.dra.relic_001_name	蝠焰吐息
+A2.dra.relic_001_desc	蝠之姿按{81A0}或{819B}噴射火球
+A2.dra.relic_002_name	 蝠鳴迴響
+A2.dra.relic_002_desc	蝠姿按{81A2}聲納探路
+A2.dra.relic_003_name	蝠襲音浪
+A2.dra.relic_003_desc	蝙蝠聲納化為攻擊波
+A2.dra.relic_004_name	 魔狼覺醒
+A2.dra.relic_004_desc	按R2變狼{81A8}{81A8}可衝刺
+A2.dra.relic_005_name	疾風之狼
+A2.dra.relic_005_desc	狼姿奔馳速度倍增
+A2.dra.relic_006_name	 狼魂奧義
+A2.dra.relic_006_desc	狼之姿可使用衝撞奧義
+A2.dra.relic_007_name	幽霧秘術
+A2.dra.relic_007_desc	按L1化霧可穿越障礙
+A2.dra.relic_008_name	 滯霧之術
+A2.dra.relic_008_desc	延長幽霧秘術的持續時間
+A2.dra.relic_009_name	劇毒瘴雲
+A2.dra.relic_009_desc	變身為充滿劇毒的瘴氣雲霧
+A2.dra.relic_00A_name	 喚物魔方
+A2.dra.relic_00A_desc	使隱藏的道具具現化
+A2.dra.relic_00B_name	靈視寶珠
+A2.dra.relic_00B_desc	顯示敵人受到的傷害
+A2.dra.relic_00C_name	 反重力靴
+A2.dra.relic_00C_desc	按{81AA}{817B}{81A2}垂直高速躍起
+A2.dra.relic_00D_name	躍空之石
+A2.dra.relic_00D_desc	跳躍中按{817E}可進行二段跳躍
+A2.dra.relic_00E_name	 辟水聖印
+A2.dra.relic_00E_desc	聖印庇護 在水中不會受傷
+A2.dra.relic_00F_name	洞悉古卷
+A2.dra.relic_00F_desc	顯示敵人的真實名稱
+A2.dra.relic_010_name	 破封魔石
+A2.dra.relic_010_desc	解除藍色封印門的禁制
+A2.dra.relic_011_name	冥河渡令
+A2.dra.relic_011_desc	地下水脈召喚擺渡人
+A2.dra.relic_012_name	 血蝠之魂
+A2.dra.relic_012_desc	召喚「血蝠」役靈
+A2.dra.relic_013_name	亡靈之魂
+A2.dra.relic_013_desc	召喚「亡靈」役靈
+A2.dra.relic_014_name	 天使之魂
+A2.dra.relic_014_desc	召喚「天使」役靈
+A2.dra.relic_015_name	夜魔僕之魂
+A2.dra.relic_015_desc	召喚「夜魔僕」役靈
+A2.dra.relic_016_name	 魔劍之魂
+A2.dra.relic_016_desc	召喚「魔劍」役靈
+A2.dra.relic_017_name.us	緋精靈之魂
+A2.dra.relic_017_desc.us	召喚「緋精靈」役靈
+A2.dra.relic_018_name.us	 小丑魔之魂
+A2.dra.relic_018_desc.us	召喚「小丑魔」役靈
+A2.dra.relic_019_name	弗拉德聖心
+A2.dra.relic_019_desc	五遺物之一 免疫詛咒
+A2.dra.relic_01A_name	 弗拉德血牙
+A2.dra.relic_01A_desc	五遺物之一 力量⁺¹⁰
+A2.dra.relic_01B_name	弗拉德神肋
+A2.dra.relic_01B_desc	五遺物之一 體質⁺¹⁰
+A2.dra.relic_01C_name	 弗拉德魔戒
+A2.dra.relic_01C_desc	五遺物之一 智力⁺¹⁰
+A2.dra.relic_01D_name	弗拉德邪眼
+A2.dra.relic_01D_desc	五遺物之一 幸運⁺¹⁰
+A2.dra.relic_01E_name	 神速之靴
+A2.dra.relic_01E_desc	連按兩次即可衝刺

@@ -20,7 +20,12 @@
 // the menu never samples (F_SEL fills x 512-895; the title screen reloads its
 // own graphics when it is entered again): portraits 8bpp at y 0-87, their
 // CLUTs at y 88-90, the layer's three CLUTs at y 91, its art 4bpp from y 96.
+// zh-TW: the same with the header's cells in Chinese (zh_sel_art.py --charsel-gfx)
+#if defined(MOD_ZHTW)
+#include "../../../../src/st/sel/mod_charsel_gfx_zhtw.h"
+#else
 #include "../../../../src/st/sel/mod_charsel_gfx.h"
+#endif
 
 #define Upd_Eng_ModCharSelect 0x13
 static s32 g_ModStaffRoll;
@@ -65,6 +70,9 @@ static s32 g_ModStaffRoll;
 // the panel sits at its right, around the portrait's height
 #define MOD_CHARSEL_SLIDE 8
 #define MOD_CHARSEL_PANEL_FRAME_X 72
+// zh-TW: the name cells' rows that are the frame's bottom edge (the English
+// name below them is replaced by the Chinese one)
+#define MOD_ZH_CHARSEL_EDGE 4
 
 typedef struct {
     const u16* pix;
@@ -126,9 +134,17 @@ static const char* const g_ModCharselBalOpts[2] MOD_RO = {
 // the panel's rows: version, (Alucard's boss Maria,) the balance, the dub
 #define MOD_CHARSEL_ROWS(id) (g_ModCharsel[id].title2 ? 4 : 3)
 // every panel's last row: the dub (0 PSP, 1 PS1: game.h MOD_FLAG_PS1_DUB,
-// 2 JP: MOD_FLAG_JP_DUB), shared by the characters, kept between visits
+// 2 JP: MOD_FLAG_JP_DUB), shared by the characters, kept between visits;
+// the zh-TW build starts on JP (its subtitles are the Chinese ones)
 #define MOD_CHARSEL_DUBS 3
 static s32 g_ModCharselDub;
+#ifdef MOD_ZHTW
+// set to JP at the first visit (ModCharselInit), not by an initialiser: that
+// would put g_ModCharselDub in .data, and this file's .data growing moves all
+// SEL's retail data after it (psp_script.py finds the cutscene script at its
+// disc offset)
+static s32 g_ModCharselDubSet;
+#endif
 static const char* const g_ModCharselDubTitle MOD_RO = _S("Dub");
 static const char* const g_ModCharselDubOpts[MOD_CHARSEL_DUBS] MOD_RO = {
     _S("PSP"), _S("PS1"), _S("JP")};
@@ -156,13 +172,22 @@ static const ModJpDubTable g_ModJpDubTable MOD_RO = {
 // (through g_api's tables; g_MenuStr at its address in DRA, checked by
 // mods/sotn-ultimate/tools/check_menu_text.py) and both versions, for src/dra/
 // game_handlers.c ModApplyDubText.
+#if defined(MOD_ZHTW)
+// zh-TW: the same strings, each whole in its translation (fixed ones, and
+// both versions of a Dub-row one), in the codebook's codes:
+// mods/sotn-ultimate/tools/build_zhtw.py --header writes it
+#include "../../../../src/st/sel/mod_dub_text_zhtw.h"
+#else
 #include "../../../../src/st/sel/mod_dub_text.h"
+#endif
 #if defined(MOD_SATURN_STAGE_TEST)
 // test builds (dialogue warp chain): its teleports and stop table add 0x2C
-// bytes of DRA data before g_MenuStr
+// bytes of DRA data before g_MenuStr (src/dra/5087C.c, before menu.c too)
 #define MOD_MENU_STR ((u8*)0x800A83B8)
+#define MOD_ATT_DEF_STR ((u8*)0x800A2B60)
 #else
 #define MOD_MENU_STR ((u8*)0x800A838C)
+#define MOD_ATT_DEF_STR ((u8*)0x800A2B34)
 #endif
 static u8** ModTextSlot(s32 table, s32 off) {
     u8* base;
@@ -180,6 +205,13 @@ static u8** ModTextSlot(s32 table, s32 off) {
     case 3:
         base = (u8*)g_api.relicDefs;
         break;
+#if defined(MOD_ZHTW)
+    // zh-TW: src/dra/menu.c D_800A2D68 (the status page's ATT / DEF,
+    // gen_menu_text.FIXED_ZHTW table 5)
+    case 5:
+        base = MOD_ATT_DEF_STR;
+        break;
+#endif
     default:
         base = MOD_MENU_STR;
         break;
@@ -322,6 +354,12 @@ static s32 ModCharselInit(void) {
     }
     g_ModCharselOpen = false;
     g_ModCharselRow = 0;
+#ifdef MOD_ZHTW
+    if (!g_ModCharselDubSet) {
+        g_ModCharselDubSet = true;
+        g_ModCharselDub = 2;
+    }
+#endif
     for (i = 0; i < LEN(g_ModCharsel); i++) {
         rect.x = MOD_CHARSEL_VRAM_X + i * (MOD_CHARSEL_TEX_W / 2);
         rect.y = 0;
@@ -432,13 +470,31 @@ static void ModCharselSprt(
     func_801B2700(tpage, 0x20);
 }
 
+#if defined(MOD_ZHTW)
+// zh-TW: a code's cell (src/st/sel/318CC.c ZhtwSelCell): 0 not a code, 1 no
+// glyph, else v << 8 | u (bit 0 set: u & 0xFE) in page 0x1C. A code is drawn
+// as a 12x12 glyph 2 dots above the 8x8 line, 12 dots wide (two bytes).
+u32 ZhtwSelCell(const u8* s);
+// a code starts at s (ZhtwSelCell's test, no glyph looked up)
+#define ZHTW_SEL_CODE(s) ((u8)(*(s) - 0x85) < MOD_ZHTW_LEADS && (s)[1] != 0xFF)
+#endif
+
 // the width of an 8x8 font string
 static s32 ModCharselLen(const u8* s) {
     s32 n = 0;
 
+#if defined(MOD_ZHTW)
+    for (; *s != 0xFF; s++, n += 8) {
+        if (ZHTW_SEL_CODE(s)) {
+            s++;
+            n += 4;
+        }
+    }
+#else
     while (*s++ != 0xFF) {
         n += 8;
     }
+#endif
     return n;
 }
 
@@ -449,9 +505,27 @@ static s32 ModCharselLen(const u8* s) {
 static void ModCharselTextRGB(const u8* s, s32 x, s32 y, u32 c) {
     const u8* p;
     s32 k, n;
+#if defined(MOD_ZHTW)
+    u32 uv;
+#endif
 
     for (k = 0; k < 2; k++) {
         for (p = s, n = 0; *p != 0xFF; p++, n += 8) {
+#if defined(MOD_ZHTW)
+            if ((uv = ZhtwSelCell(p))) {
+                if (uv < 2) {
+                } else if (k) {
+                    ModCharselQuad(x + n + 1, y - 1, 12, 12, uv & 0xFE, uv >> 8,
+                                   12, 12, 0x1C, g_ClutIds[0x196], 0, 0x20);
+                } else {
+                    ModCharselSprt(x + n, y - 2, 12, 12, uv & 0xFE, uv >> 8,
+                                   g_ClutIds[0x196], 0x1C, c);
+                }
+                p++; // with the loop's: two bytes, 12 dots
+                n += 4;
+                continue;
+            }
+#endif
             if (k) {
                 ModCharselQuad(
                     x + n + 1, y + 1, 8, 8, (*p & 0xF) * 8, (*p & 0xF0) / 2, 8,
@@ -466,7 +540,22 @@ static void ModCharselTextRGB(const u8* s, s32 x, s32 y, u32 c) {
 
 // the 8x8 menu font (DrawImages8x8) at brightness c
 static void ModCharselText(const u8* s, s32 x, s32 y, s32 c) {
+#if defined(MOD_ZHTW)
+    u32 uv;
+#endif
+
     for (; *s != 0xFF; s++, x += 8) {
+#if defined(MOD_ZHTW)
+        if ((uv = ZhtwSelCell(s))) {
+            if (uv > 1) {
+                func_801B27A8(x, y - 2, 12, 12, uv & 0xFE, uv >> 8, 0x196,
+                              0x1C, 0, c);
+            }
+            s++; // with the loop's: two bytes, 12 dots
+            x += 4;
+            continue;
+        }
+#endif
         func_801B27A8(
             x, y, 8, 8, (*s & 0xF) * 8, (*s & 0xF0) / 2, 0x196, 0x1E, 0, c);
     }
@@ -505,12 +594,30 @@ static void ModCharselDrawChar(s32 id, s32 x, s32 sel) {
         MOD_CHARSEL_FRAME_H * 8, MOD_CHARSEL_FRAME_U, MOD_CHARSEL_ART_Y,
         MOD_CHARSEL_FRAME_W * 8, MOD_CHARSEL_FRAME_H * 8, MOD_CHARSEL_ART_TPAGE,
         clut, 0x80, 0x20);
+#if defined(MOD_ZHTW)
+    // zh-TW: of the name cells only the frame's bottom edge (their first
+    // rows), then the Chinese name (zh_sel_art.py, F_SEL) centred under the
+    // frame where the English one was, in the same CLUT
+    ModCharselQuad(
+        x, MOD_CHARSEL_NAME_Y, MOD_CHARSEL_SX(MOD_CHARSEL_NAME_RICHTER_W * 8),
+        MOD_ZH_CHARSEL_EDGE, MOD_CHARSEL_SIDE_U,
+        MOD_CHARSEL_NAME_V + id * MOD_CHARSEL_NAME_RICHTER_H * 8,
+        MOD_CHARSEL_NAME_RICHTER_W * 8, MOD_ZH_CHARSEL_EDGE,
+        MOD_CHARSEL_ART_TPAGE, clut, 0x80, 0x20);
+    ModCharselSprt(
+        x + (MOD_CHARSEL_SX(MOD_CHARSEL_NAME_RICHTER_W * 8) -
+             MOD_ZH_ART_CSNAME_W) / 2,
+        MOD_CHARSEL_NAME_Y + MOD_ZH_CHARSEL_EDGE, MOD_ZH_ART_CSNAME_W,
+        MOD_ZH_ART_CSNAME_H, MOD_ZH_ART_CSNAME_U + id * MOD_ZH_ART_CSNAME_W,
+        MOD_ZH_ART_CSNAME_V, clut, MOD_ZH_ART_TPAGE, MOD_RGB(0x80, 0x80, 0x80));
+#else
     ModCharselQuad(
         x, MOD_CHARSEL_NAME_Y, MOD_CHARSEL_SX(MOD_CHARSEL_NAME_RICHTER_W * 8),
         MOD_CHARSEL_NAME_RICHTER_H * 8, MOD_CHARSEL_SIDE_U,
         MOD_CHARSEL_NAME_V + id * MOD_CHARSEL_NAME_RICHTER_H * 8,
         MOD_CHARSEL_NAME_RICHTER_W * 8, MOD_CHARSEL_NAME_RICHTER_H * 8,
         MOD_CHARSEL_ART_TPAGE, clut, 0x80, 0x20);
+#endif
 }
 
 // frame left edge of offered entry i in the three-character view
@@ -1059,7 +1166,13 @@ static void ModSoundDraw(void) {
 
     ModPanelFrame(MOD_SOUND_PANEL_X, MOD_SOUND_PANEL_Y, MOD_SOUND_PANEL_HALF,
                   MOD_SOUND_PANEL_H);
+#if defined(MOD_ZHTW)
+    // zh-TW: 音效模式, centred where the English title is (which stays in SEL:
+    // build_zhtw.py's row for it is found there)
+    ModZhSoundTitle(
+#else
     ModGothic(
+#endif
         "sound mode", MOD_CHARSEL_CENTRE_X - 80, MOD_SOUND_PANEL_Y + 10, 0x200);
     ModPanelChain(MOD_SOUND_IN_X, MOD_SOUND_Y - 12, MOD_SOUND_IN_W, 0x80);
     p = ModPulse();

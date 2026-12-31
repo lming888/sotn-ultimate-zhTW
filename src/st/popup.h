@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <stage.h>
 
+#ifdef MOD_ZHTW
+// zh-TW a string with Chinese goes to the heap block's popup entry
+// (ZhtwPopup, mods/sotn-ultimate/src/zhtw/zhtw_blob.c): it calls this function
+// again with the string's layout (each Chinese character a cell and a half
+// space: 12 dots, one sprite), then makes those sprites the characters' 12x12
+// glyphs, and returns 0. Any other string comes back as it is. An absolute
+// symbol (mod_zhtw_build.h's MOD_ZHTW_POPUP_ENTRY, 0x801F00D8): one jal
+// (NO4 and NO3 have little room).
+u8* ZhtwPopup(u8* str, s32 leftAlign, void* self);
+#define ZHTW_POPUP_STR_(x) #x
+#define ZHTW_POPUP_STR(x) ZHTW_POPUP_STR_(x)
+__asm__(".set ZhtwPopup, " ZHTW_POPUP_STR(MOD_ZHTW_POPUP_ENTRY) "\n");
+#endif
+
 void BottomCornerText(u8* str, u8 leftAlign) {
     u8 toPrint[64];
     Primitive* prim;
@@ -11,6 +25,12 @@ void BottomCornerText(u8* str, u8 leftAlign) {
     u16 xPos;
     s16 xPos2;
 
+#ifdef MOD_ZHTW
+    str = ZhtwPopup(str, leftAlign, BottomCornerText);
+    if (!str) {
+        return;
+    }
+#endif
     chIdx = (u8*)&toPrint;
     xPos = textWidth = 0;
 

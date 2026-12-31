@@ -2,6 +2,14 @@
 #include "sel.h"
 #include "mod_psp_script.h" // the PSP dub toggle's script copies
 #include <cutscene.h>
+#ifdef MOD_ZHTW
+#include "../../../mods/sotn-ultimate/src/zhtw/cutscene_mod_zhtw.h"
+// the staff roll's added lines (build_zhtw.py --header): func_801B79D4
+#include "mod_credits_zhtw.h"
+// the speaker's name through SEL's own entry, its g_Dialogue built in (no
+// room for ZhtwName's index argument; cutscene_actor_name.h)
+#define MOD_ZHTW_SEL_NAME
+#endif
 
 extern u32 D_801BC3E8;
 extern s32 D_801D6B00;
@@ -169,7 +177,11 @@ void EntityCutscene(Entity* self) {
                 }
                 g_Dialogue.nextCharX = g_Dialogue.nextLineX;
                 if (!(g_Dialogue.unk12 & 1)) {
+#ifdef ZHTW_LINE_SPACING
+                    g_Dialogue.nextLineY += ZHTW_LINE_SPACING;
+#else
                     g_Dialogue.nextLineY += 0xC;
+#endif
                 }
                 g_Dialogue.nextCharY++;
                 if (g_Dialogue.nextCharY >= 5) {
@@ -420,12 +432,20 @@ void EntityCutscene(Entity* self) {
         rect->w = 2;
         rect->h = 8;
         y = g_Dialogue.nextCharY * 12 + 0x180;
+#ifdef MOD_ZHTW
+        ZhtwSelDialogMove(rect, g_Dialogue.nextCharX, y);
+#else
         MoveImage(rect, g_Dialogue.nextCharX, y);
+#endif
         g_Dialogue.nextCharX += 2;
         break;
     case 2:
         ScaleCutsceneAvatar(2, self);
+#ifdef ZHTW_LINE_SPACING
+        if (g_Dialogue.portraitAnimTimer >= ZHTW_SCROLL_FRAMES) {
+#else
         if (g_Dialogue.portraitAnimTimer >= 6) {
+#endif
             self->step--;
         }
         break;
@@ -663,6 +683,18 @@ s32 func_801B79D4(Entity* entity) {
         if (!LOHU(g_Dialogue.nextCharY)) {
             break;
         }
+#ifdef MOD_ZHTW
+        // zh-TW the translation's credit before the copyright line
+        // (mod_credits_zhtw.h): at that line's opener the roll reads
+        // g_ModZhtwCredits, which ends with the same opener, then goes on
+        // right after it; cutscene_credits itself stays the retail one
+        if (g_Dialogue.scriptCur == cutscene_credits + MOD_ZHTW_CREDITS_AT) {
+            g_Dialogue.scriptCur = (u8*)g_ModZhtwCredits;
+        } else if (g_Dialogue.scriptCur ==
+                   g_ModZhtwCredits + sizeof(g_ModZhtwCredits)) {
+            g_Dialogue.scriptCur = cutscene_credits + MOD_ZHTW_CREDITS_AT + 2;
+        }
+#endif
         nextChar = 0;
         glyphIndex = 0;
         nextChar = *g_Dialogue.scriptCur++;

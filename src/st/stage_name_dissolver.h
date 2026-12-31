@@ -25,9 +25,16 @@ static void StageNamePopupDissolver(Primitive* prim) {
         if (prim->p3) {
             u8* dst = prim->p3 == 1 ? &prim->r1 : &prim->r0;
             for (i = 0; i < 2; i++) {
+#ifdef MOD_ZHTW
+                // zh-TW: the banner colour at 80 (stage_name_color_zhtw.h)
+                dst[0] = ZH_SN_R * 80 >> 7;
+                dst[1] = ZH_SN_G * 80 >> 7;
+                dst[2] = ZH_SN_B * 80 >> 7;
+#else
                 for (j = 0; j < 3; j++) {
                     dst[j] = 80;
                 }
+#endif
                 dst += 24;
             }
             prim->p2 = 0;

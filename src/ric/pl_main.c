@@ -4,6 +4,10 @@
 #include "../get_lang.h"
 
 #include "../destroy_entity.h"
+#if defined(MOD_EASY_CMD)
+// Easy commands (simple_cmd.h): every zh-TW build
+#include "../../mods/sotn-ultimate/src/commands/simple_cmd.h"
+#endif
 
 typedef enum {
     TELEPORT_CHECK_NONE = 0,
@@ -93,6 +97,43 @@ extern u_long* g_HudImage[];
 #include "gen/mod_ric_stairs.h"
 extern u8* richter_sprites[];
 #endif
+#if defined(MOD_MARIA_SAT)
+#if defined(MOD_MAR_LEAN)
+// MARIA.BIN with the Easy commands (MOD_MAR_LEAN, game_mod.h) leaves
+// pl_debug.c out to make room for them
+// (mods/sotn-ultimate/tools/build_mar.sh): RicDebug runs only while
+// g_DebugPlayer is set, and on US the one write to it is MainGame's
+// "g_DebugPlayer = 0" (src/dra/42398.c). The flag pl_collision.c reads is
+// still cleared at init, as RicDebugOff did
+#define RicDebug() false
+#define RicDebugOff() (g_RicDebug.enabled = false)
+#endif
+#endif
+#if defined(MOD_RIC_NOBSS)
+#if !defined(MOD_MARIA_SAT)
+// (MOD_RIC_NOBSS, game_mod.h, the
+// Easy commands) RIC.BIN and RIC2.BIN leave the BSS
+// out (mods/sotn-ultimate/tools/ric_nobss.py: 0 to the file's 116 sectors,
+// which no longer hold it), so RAM after them is as it was. The first init
+// after each load of the file zeroes it, before anything reads it; the flag is
+// in .data, 1 again at every load, so a later init (each stage's Engine_Init)
+// keeps the values
+extern u32 ric_BSS_START[];
+extern u32 ric_BSS_END[];
+static s32 g_RicBssFresh = 1;
+static void RicBssClear(void) {
+    u32* p;
+
+    if (!g_RicBssFresh) {
+        return;
+    }
+    for (p = ric_BSS_START; p < ric_BSS_END; p++) {
+        *p = 0;
+    }
+    g_RicBssFresh = 0;
+}
+#endif
+#endif
 void RicInit(s16 initParam) {
     Entity* e;
     s16 radius;
@@ -106,6 +147,11 @@ void RicInit(s16 initParam) {
     Entity* g_CurrentEntity;
 #endif
 
+#if defined(MOD_RIC_NOBSS)
+#if !defined(MOD_MARIA_SAT)
+    RicBssClear(); // (first: the BSS is not loaded with the file)
+#endif
+#endif
     g_CurrentEntity = &PLAYER;
     DestroyEntity(g_CurrentEntity);
 #if defined(MOD_SATURN) && !defined(MOD_MARIA_SAT)
@@ -318,6 +364,43 @@ static void CheckStageCollision(bool arg0) {
 }
 
 #if !defined(MOD_MARIA_SAT)
+#if defined(MOD_EASY_CMD)
+// Easy commands' Circle: the blade dash where the game's own
+// command's last step let it (stand, walk, crouch, jump, fall; not under a
+// ceiling nor in another move), from a run too (its row: the ground only)
+static s32 RicTryBladeDash(void) {
+    if ((PLAYER.step == PL_S_STAND || PLAYER.step == PL_S_WALK ||
+         PLAYER.step == PL_S_CROUCH || PLAYER.step == PL_S_JUMP ||
+         PLAYER.step == PL_S_FALL || PLAYER.step == PL_S_RUN) &&
+        !g_Player.unk72 && !g_Player.unk46) {
+        RicSetBladeDash();
+        return 1;
+    }
+    return 0;
+}
+
+// (L1 alone,
+// SC_PAD_RIC_FLAME_WHIP) Easy commands' flame whip (熾炎鞭), the item crash
+// with no sub-weapon (RicDoCrash's SUBWPN_NONE, its 15 hearts), whichever
+// sub-weapon he has; where a Triangle press makes a crash (RicCheckInput after
+// its fall check, RicStepCrouch: on the ground, not in another move, crouched
+// not under a ceiling), a run too. Too few hearts: RicDoCrash does nothing,
+// returns 0
+static s32 RicTryFlameWhip(void) {
+    u32 sub;
+    s32 ret;
+
+    if (g_Player.unk46 || !(g_Player.vram_flag & TOUCHING_GROUND) ||
+        (PLAYER.step == PL_S_CROUCH && g_Player.unk72)) {
+        return 0;
+    }
+    sub = g_Status.subWeapon;
+    g_Status.subWeapon = SUBWPN_NONE;
+    ret = RicDoCrash();
+    g_Status.subWeapon = sub;
+    return ret;
+}
+#else
 static void CheckBladeDashInput(void) {
     s32 pressed;
     s32 up;
@@ -379,11 +462,40 @@ static void CheckBladeDashInput(void) {
         break;
     }
 }
+#endif
 #else
+#if !defined(MOD_EASY_CMD)
 // not reachable by the Saturn Maria (MARIA.BIN)
 static void CheckBladeDashInput(void) {}
 #endif
+#endif
 
+#if defined(MOD_EASY_CMD)
+// the high jump's last step as the game's own command
+// had it after its X press upstream, for Easy commands' R1 (RicTryRise)
+static s32 RicTryHighJump(void) {
+    if (!g_Player.unk46) {
+        if (PLAYER.step == PL_S_CROUCH || PLAYER.step == PL_S_STAND ||
+            (PLAYER.step == PL_S_JUMP && PLAYER.velocityY > FIX(1)) ||
+            PLAYER.step == PL_S_FALL) {
+            if (g_Player.unk72) {
+                g_RicComboButtons[1].buttonsCorrect = 0;
+#if defined(MOD_MARIA_SAT)
+            } else if (g_Status.mp > 3) {
+                // Saturn 060A59A8: her uppercut costs 4 MP
+                g_Status.mp -= 4;
+#else
+            } else {
+#endif
+                RicSetHighJump();
+                g_RicComboButtons[1].buttonsCorrect = 0;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+#else
 static void CheckHighJumpInput(void) {
     switch (g_RicComboButtons[1].buttonsCorrect) {
     case 0:
@@ -431,6 +543,128 @@ static void CheckHighJumpInput(void) {
         break;
     }
 }
+#endif
+#if defined(MOD_EASY_CMD)
+// Easy commands' presses, every frame (simple_cmd.h)
+static CmdTrack g_RicCmdTrack = CMD_TRACK_INIT;
+
+// (R1 alone, SC_PAD_RIC_HIGH_JUMP / SC_PAD_MAR_UPPERCUT, no
+// blade dash or kick first) the high jump (his 衝天; her uppercut, 4 MP)
+// where the game's own command's last step lets it (RicTryHighJump), from a
+// walk or a run as from standing, and out of his blade dash or her kick if
+// one is on, given up first: his blade dash
+// (RicSetBladeDash: unk46 5; its hitbox entity, RicEntityBladeDash, goes when
+// the step does; RicSetHighJump sets both speeds and starts the afterimages
+// over), her kick (MarDoKick: unk46 2, step_s 0x41; its hitbox,
+// MarEntityKick, goes with step_s): her standing or crouched
+// one only (its kind < 2); her kick in the air (step
+// PL_S_JUMP) goes on. Not done (a ceiling, too few MP, another move): 0,
+// nothing changed
+static s32 RicTryRise(void) {
+    s32 unk46 = g_Player.unk46;
+    s32 step = PLAYER.step;
+
+#if defined(MOD_MARIA_SAT)
+    if (PLAYER.step_s == 0x41 && step != PL_S_JUMP) {
+        g_Player.unk46 = 0;
+    }
+#else
+    if (step == PL_S_BLADEDASH) {
+        g_Player.unk46 = 0;
+        PLAYER.step = PL_S_STAND;
+    }
+#endif
+    if (step == PL_S_WALK || step == PL_S_RUN) {
+        PLAYER.step = PL_S_STAND;
+    }
+    if (RicTryHighJump()) {
+        return 1;
+    }
+    g_Player.unk46 = unk46;
+    PLAYER.step = step;
+    return 0;
+}
+
+#if !defined(MOD_MARIA_SAT)
+// Richter's (the Triangle's item crash never one of them): on the ground Circle the blade dash (襲爪雷斬),
+// L1 the flame whip (熾炎鞭); R1 the high jump (衝天, RicTryRise)
+static const SimpleCmd g_RicSimpleCmd[] = {
+    {CD_ONE, CW_GROUND, PAD_CIRCLE, SC_BLADE_DASH},
+    {CD_ONE, CW_ANY, SC_PAD_RIC_HIGH_JUMP, SC_HIGH_JUMP},
+    {CD_ONE, CW_GROUND, SC_PAD_RIC_FLAME_WHIP, SC_FLAME_WHIP},
+};
+static s32 RicSimpleTry(s32 id) {
+    if (id == SC_FLAME_WHIP) {
+        return RicTryFlameWhip();
+    }
+    if (id == SC_BLADE_DASH) {
+        return RicTryBladeDash();
+    }
+    return RicTryRise();
+}
+
+#else
+// the Saturn Maria's (MP as her
+// program's; Circle her kick, MAR_PAD_KICK), on the ground: Up / Down
+// twice + Square Genbu / Byakko, + X Seiryuu / Suzaku, Up twice + kick the
+// Four Beasts (MarTrySpecial: ric_mod_maria.h), L1 the Guardian Knuckle
+// (雷韌拳, MarTryKnuckle); R1 the uppercut (昇龍拳, RicTryRise). Square is her
+// shot alone (held: the charge), Circle her kick alone
+// her ids: 0-5 her specials (mar_sp_cost's moves), then the uppercut
+enum {
+    SC_MAR_KNUCKLE,
+    SC_MAR_GENBU,
+    SC_MAR_BYAKKO,
+    SC_MAR_SEIRYU,
+    SC_MAR_SUZAKU,
+    SC_MAR_BEASTS,
+    SC_MAR_UPPERCUT
+};
+// (L1 alone, SC_PAD_MAR_KNUCKLE, no shot first) the
+// Guardian Knuckle (MarTrySpecial: its 40 MP), out of her shot's pose if it
+// is still on, given up first (MarDoAttack:
+// unk46 1, step_s 0x40; the shot itself flies, MarEntityShot leaving her hand
+// once her animation is no longer the shot's, its 5 MP kept). Not done (a
+// ceiling, too few MP, another move): 0, nothing changed
+static s32 MarTryKnuckle(void) {
+    s32 unk46 = g_Player.unk46;
+
+    if (PLAYER.step_s == 0x40) {
+        g_Player.unk46 = 0;
+    }
+    if (MarTrySpecial(SC_MAR_KNUCKLE) > 0) {
+        return 1;
+    }
+    g_Player.unk46 = unk46;
+    return 0;
+}
+
+static const SimpleCmd g_MarSatSimpleCmd[] = {
+    {CD_UP2, CW_GROUND, PAD_SQUARE, SC_MAR_GENBU},
+    {CD_DOWN2, CW_GROUND, PAD_SQUARE, SC_MAR_BYAKKO},
+    {CD_UP2, CW_GROUND, PAD_CROSS, SC_MAR_SEIRYU},
+    {CD_DOWN2, CW_GROUND, PAD_CROSS, SC_MAR_SUZAKU},
+    {CD_UP2, CW_GROUND, MAR_PAD_KICK, SC_MAR_BEASTS},
+    {CD_ONE, CW_GROUND, SC_PAD_MAR_KNUCKLE, SC_MAR_KNUCKLE},
+    {CD_ONE, CW_ANY, SC_PAD_MAR_UPPERCUT, SC_MAR_UPPERCUT},
+};
+// each id named; any other: not done (the button's own action)
+static s32 MarSatSimpleTry(s32 id) {
+    if (id == SC_MAR_UPPERCUT) {
+        return RicTryRise();
+    }
+    if (id == SC_MAR_KNUCKLE) {
+        return MarTryKnuckle();
+    }
+    if ((u32)id > SC_MAR_BEASTS) {
+        return 0;
+    }
+    // her specials (-1, a ceiling over her head: not done)
+    return MarTrySpecial(id) > 0;
+}
+
+#endif
+#endif
 
 void RicMain(void) {
     s16 angle;
@@ -558,6 +792,9 @@ void RicMain(void) {
     }
     g_Player.padTapped =
         g_Player.padPressed & (g_Player.padHeld ^ g_Player.padPressed);
+#if defined(MOD_EASY_CMD)
+    SimpleCmdTrack(&g_RicCmdTrack);
+#endif
     if (PLAYER.step != PL_S_DEAD) {
         // Reuse the i variable here even though we aren't iterating
         i = GetTeleportToOtherCastle();
@@ -620,6 +857,16 @@ void RicMain(void) {
         }
     } else {
     check_input_combo:
+#if defined(MOD_EASY_CMD)
+        // Easy commands in place of the game's own commands
+#if defined(MOD_MARIA_SAT)
+        SimpleCmdCheck(&g_RicCmdTrack, g_MarSatSimpleCmd,
+                       LEN(g_MarSatSimpleCmd), MarSatSimpleTry);
+#else
+        SimpleCmdCheck(&g_RicCmdTrack, g_RicSimpleCmd, LEN(g_RicSimpleCmd),
+                       RicSimpleTry);
+#endif
+#else
 #if defined(MOD_MARIA_SAT)
         // Saturn 060A5BE8: her high jump, then her command specials (she
         // has no blade dash)
@@ -628,6 +875,7 @@ void RicMain(void) {
 #else
         CheckBladeDashInput();
         CheckHighJumpInput();
+#endif
 #endif
     }
     g_Player.prev_step = PLAYER.step;

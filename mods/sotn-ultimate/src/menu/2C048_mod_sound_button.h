@@ -10,7 +10,13 @@
 // (x 896-959 at y 96+) never reaches it; uploaded with the menu's UI
 // (InitMainMenuUI).
 #define MOD_RO __attribute__((section(".rodata")))
+// zh-TW: the same button with 音效模式 (mods/sotn-ultimate/tools/zh_sel_art.py
+// --header, build_disc.sh), the same size
+#if defined(MOD_ZHTW)
+#include "../../../../src/st/sel/mod_sel_art_zhtw.h"
+#else
 #include "../../../../src/st/sel/mod_sel_soundmode_gfx.h"
+#endif
 #define MOD_MENU_BTN_X(i) (0x10 + ((i) - 1) * 0x34)
 #define MOD_MENU_BTN_Y(i) (0x1C + ((i) - 1) * 0x20)
 #define MOD_SOUND_BTN_TPAGE 0xF // 4bpp, x 960 y 0

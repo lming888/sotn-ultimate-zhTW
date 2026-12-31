@@ -156,6 +156,17 @@ static const char* D_800A2D68[] = {
 #define MOD_BUTTON_ROWS() 7
 #define MOD_HAND_PAIR() 1
 #endif
+// the equip overview's rows: the text y (the first row's, and row n's), the
+// icon y (the half row's of a two-handed weapon, and row n's), the select bar's
+// y of row n, and its height (zh-TW has its own: menu_mod_equip_rows.h)
+#if !defined(MOD_EQUIP_TEXT_AT)
+#define MOD_EQUIP_TEXT_FIRST 30
+#define MOD_EQUIP_TEXT_AT(row) (30 + (row) * MOD_EQUIP_PITCH())
+#define MOD_EQUIP_ICON_HALF() (0x1A + MOD_EQUIP_PITCH() / 2)
+#define MOD_EQUIP_ICON_AT(row) (0x1A + (row) * MOD_EQUIP_PITCH())
+#define MOD_EQUIP_BAR_AT(row) ((row) * MOD_EQUIP_PITCH() + 0x1C)
+#endif
+#define MOD_EQUIP_BAR_H 0xB
 
 bool CheckIfAllButtonsAreAssigned(void) {
     s32 buf[BUTTON_COUNT];
@@ -923,8 +934,8 @@ void func_800F6618(s32 menuDialogue, s32 bColorMode) {
     }
     MenuDrawRect(
         context, 0x70,
-        ModEquipRow(g_MenuNavigation.cursorEquip) * MOD_EQUIP_PITCH() + 0x1C,
-        0x71, 0xB, r, 0, 0);
+        MOD_EQUIP_BAR_AT(ModEquipRow(g_MenuNavigation.cursorEquip)),
+        0x71, MOD_EQUIP_BAR_H, r, 0, 0);
 }
 
 void func_800F66BC(
@@ -967,6 +978,13 @@ void MenuDrawStr(const char* str, s32 x, s32 y, MenuContext* ctx) {
     temp = D_8013784C;
 #endif
 
+#if defined(MOD_ZHTW)
+    // zh-TW the heap block's menu entry gets the string first
+    // (zhtw_blob.c ZhtwMenuStr): one with no Chinese comes back as it is;
+    // one with Chinese is drawn there and an empty string comes back
+    str = ((const char* (*)(const char*, s32, s32, MenuContext*))
+               MOD_ZHTW_MENU_ENTRY)(str, x, y, ctx);
+#endif
     D_80137614 = 0;
     while (true) {
         xcopy = x;
@@ -1340,7 +1358,13 @@ void MenuStatChangesDraw(void) {
         // Iterate through the 4 stats (STR CON INT LCK) doing the same.
         xcoord = 0x108;
         for (i = 0; i < 4; i++) {
+#if defined(MOD_ZHTW)
+            // zh-TW 12-dot glyphs, rows 12 apart (10 would overlap)
+            // from 0x20, the last clear of 攻擊力 below (y 0x50)
+            ycoord = 0x20 + i * 12;
+#else
             ycoord = 0x22 + i * 10;
+#endif
             // Name of the stat
             MenuDrawStr(g_MenuStr[i + 1], xcoord, ycoord, ctx);
             // Current value for the stat
@@ -1455,7 +1479,13 @@ void MenuDrawStats(s32 menuDialogue) {
         x = 232;
         y = 80;
     }
+#if defined(MOD_ZHTW)
+    // zh-TW SEL points D_800A2D68 at 攻擊力 / 防禦力 (8x8-path
+    // strings, gen_menu_text.FIXED_ZHTW); each on its value's row
+    MenuDrawStr(D_800A2D68[0], x, y, ctx);
+#else
     func_800F66BC(D_800A2D68[0], x, y, ctx, 1);
+#endif
 
     buttonCFG = g_Settings.buttonConfig[0];
     if (buttonCFG < 4) {
@@ -1475,7 +1505,11 @@ void MenuDrawStats(s32 menuDialogue) {
     }
 
     MenuDrawInt(g_Status.attackHands[1], x + 76, y + 10, ctx);
+#if defined(MOD_ZHTW)
+    MenuDrawStr(D_800A2D68[1], x, y + 26, ctx);
+#else
     func_800F66BC(D_800A2D68[1], x, y + 20, ctx, 1);
+#endif
     MenuDrawInt(g_Status.defenseEquip, x + 76, y + 26, ctx);
     if (ctx == &g_Menus[MENU_DG_BG]) {
         x = 32;
@@ -1514,6 +1548,13 @@ void MenuDrawStats(s32 menuDialogue) {
         }
     }
 }
+#if defined(MOD_EASY_CMD)
+
+// Alucard's Easy commands (704D0.c, wolfForm.c, 71830.c): each spell's
+// one button, a function of g_Settings.buttonConfig (0 the right hand's
+// Square, 1 the left hand's Circle, 2 jump's X), in SpellIds order
+static const u8 g_ModSpellButton[NUM_SPELLS] = {2, 1, 0, 2, 1, 0, 2, 1};
+#endif
 
 void MenuSpellsDraw(MenuContext* ctx) {
     s32 buttonCFG;
@@ -1524,7 +1565,12 @@ void MenuSpellsDraw(MenuContext* ctx) {
     s32 yCoord;
     const u8* comboPointer;
 #if defined(VERSION_US)
+#if defined(MOD_ZHTW)
+    // zh-TW the combos 8 dots left, for 魔力 (2 glyphs) before the cost
+    s32 startXCoord = 168;
+#else
     s32 startXCoord = 176;
+#endif
     MenuDrawStr(g_MenuStr[98], 104, 40, ctx);
 #elif defined(VERSION_PSP)
     const s32 startXCoord = 180;
@@ -1534,11 +1580,16 @@ void MenuSpellsDraw(MenuContext* ctx) {
     func_800F66BC(D_800A2D68[2], 136, 36, ctx, 1);
 #endif
     for (i = 0; i < NUM_SPELLS; i++) {
+#if defined(MOD_EASY_CMD)
+        // every spell in its row (SpellIds order), learnt or not
+        spell = i;
+#else
         spell = g_Status.spells[i];
         if (!(spell & 0x80)) {
             continue;
         }
         spell ^= 0x80;
+#endif
         comboPointer = g_SpellDefs[spell].combo;
         charNum = 0;
         yCoord = i * 0x10 + 0x40;
@@ -1548,6 +1599,25 @@ void MenuSpellsDraw(MenuContext* ctx) {
             charNum++;
         }
         charNum--;
+#if defined(MOD_EASY_CMD)
+        // its directions (B3.tsv's combo: Down / Up twice; the wolf
+        // charge and the wing smash none, their combo not drawn), then its one
+        // button as the player set it: no "or", no "?+...+?"
+        if (spell == SPELL_WOLF_CHARGE || spell == SPELL_WING_SMASH) {
+            charNum = 0;
+        } else {
+            MenuDrawStr(g_SpellDefs[spell].combo, startXCoord, yCoord, ctx);
+            MenuDrawChar(CH('+'), startXCoord + (charNum * 8), yCoord, ctx);
+            charNum++;
+        }
+        buttonCFG = g_Settings.buttonConfig[g_ModSpellButton[spell]];
+        MenuDrawChar(
+            g_ChButtons[buttonCFG], startXCoord + (charNum * 8), yCoord, ctx);
+        if (buttonCFG >= 4) {
+            MenuDrawChar(g_ChButtons2[buttonCFG - 4],
+                         startXCoord + (charNum * 8) + 8, yCoord, ctx);
+        }
+#else
 #if defined(VERSION_US)
         // These spells start with an up-arrow colored red.
         if ((spell == SPELL_TETRA_SPIRIT) || (spell == SPELL_SWORD_BROTHERS)) {
@@ -1597,14 +1667,25 @@ void MenuSpellsDraw(MenuContext* ctx) {
             MenuDrawChar(
                 CH('?'), startXCoord + 24 + (charNum * 8), yCoord, ctx);
         }
+#endif
+#if defined(MOD_ZHTW)
+        MenuDrawStr(g_MenuStr[13], 284, yCoord, ctx);
+#else
         MenuDrawStr(g_MenuStr[13], 292, yCoord, ctx);
+#endif
         MenuDrawInt(g_SpellDefs[spell].mpUsage, 316, yCoord, ctx);
     }
     for (i = 0; i < 8; i++) {
+#if defined(MOD_EASY_CMD)
+        // every row's name (func_800F9F40 makes all eight)
+        MenuDrawImg(ctx, 0x1C, i * 0x10 + 0x3C, 0xF0, 0x10, 0,
+                    func_800F548C(i + 0x80), 0x1A1, 6, true, 0);
+#else
         if (g_Status.spells[i] & 0x80) {
             MenuDrawImg(ctx, 0x1C, i * 0x10 + 0x3C, 0xF0, 0x10, 0,
                         func_800F548C(i + 0x80), 0x1A1, 6, true, 0);
         }
+#endif
     }
 #if defined(VERSION_US) || defined(VERSION_PSP)
     // The highlighted spell glows yellow, increasing and decreasing.
@@ -1843,18 +1924,33 @@ void func_800F8754(MenuContext* ctx, s32 x, s32 y) {
     }
 
 #define MOD_HEAD_X(us, pt) (us)
-    MenuDrawStr(g_MenuStr[93], x + MOD_HEAD_X(14, 14), y + 20, ctx);
+#if defined(MOD_ZHTW)
+    // zh-TW each label centred by its own width (its
+    // glyphs, 12 dots each) as retail centres its words, in 17-dot rows
+    // (game_mod.h MOD_ZHTW_MAIN_*; the box is 5 of them, g_MenuInit)
+#define MOD_MAIN_X(us, glyphs) MOD_ZHTW_MAIN_X(glyphs)
+#define MOD_MAIN_Y(us, row) MOD_ZHTW_MAIN_Y(row)
+#else
+#define MOD_MAIN_X(us, glyphs) (us)
+#define MOD_MAIN_Y(us, row) (us)
+#endif
+    MenuDrawStr(g_MenuStr[93], x + MOD_MAIN_X(MOD_HEAD_X(14, 14), 3),
+                y + MOD_MAIN_Y(20, 1), ctx);
     if (D_801375E0[NUM_FAMILIARS] == 0) {
         D_8013784C = 1;
     } else {
         D_8013784C = 0;
     }
 
-    MenuDrawStr(g_MenuStr[96], x + MOD_HEAD_X(2, 10), y + 68, ctx);
+    MenuDrawStr(g_MenuStr[96], x + MOD_MAIN_X(MOD_HEAD_X(2, 10), 2),
+                y + MOD_MAIN_Y(68, 4), ctx);
     D_8013784C = 0;
-    MenuDrawStr(g_MenuStr[92], x + MOD_HEAD_X(18, 10), y + 4, ctx);
-    MenuDrawStr(g_MenuStr[94], x + MOD_HEAD_X(14, 2), y + 36, ctx);
-    MenuDrawStr(g_MenuStr[95], x + MOD_HEAD_X(14, 10), y + 52, ctx);
+    MenuDrawStr(g_MenuStr[92], x + MOD_MAIN_X(MOD_HEAD_X(18, 10), 2),
+                y + MOD_MAIN_Y(4, 0), ctx);
+    MenuDrawStr(g_MenuStr[94], x + MOD_MAIN_X(MOD_HEAD_X(14, 2), 3),
+                y + MOD_MAIN_Y(36, 2), ctx);
+    MenuDrawStr(g_MenuStr[95], x + MOD_MAIN_X(MOD_HEAD_X(14, 10), 2),
+                y + MOD_MAIN_Y(52, 3), ctx);
 }
 #elif defined(VERSION_PSP)
 void func_800F8754(MenuContext* ctx, s32 x, s32 y) {
@@ -2065,7 +2161,7 @@ void DrawConsumableCount(s32 itemId, s32 hand, MenuContext* ctx) {
 #endif
     *ptr++ = '\0';
     // Draw it after the item name. X=224, Y = 30 + 13*hand
-    MenuDrawStr(buf, 224, 30 + (hand * MOD_EQUIP_PITCH()), ctx);
+    MenuDrawStr(buf, 224, MOD_EQUIP_TEXT_AT(hand), ctx);
 }
 
 u8 D_800A2D80[] = {0x00, 0x20, 0x30, 0x40, 0x50, 0x60, 0x69, 0x70,
@@ -2241,13 +2337,13 @@ void MenuDraw(void) {
             MenuDrawStats(2);
             equipIndex = g_Status.equipment[LEFT_HAND_SLOT];
             equip = &g_EquipDefs[equipIndex];
-            MenuDrawStr(equip->name, 112, 30, menu);
+            MenuDrawStr(equip->name, 112, MOD_EQUIP_TEXT_FIRST, menu);
             DrawConsumableCount(equipIndex, LEFT_HAND_SLOT, menu);
             LoadEquipIcon(equip->icon, equip->iconPalette, 0x10);
 
             equipIndex = g_Status.equipment[RIGHT_HAND_SLOT];
             equip = &g_EquipDefs[equipIndex];
-            MenuDrawStr(equip->name, 112, 30 + MOD_EQUIP_PITCH(), menu);
+            MenuDrawStr(equip->name, 112, MOD_EQUIP_TEXT_AT(1), menu);
             DrawConsumableCount(equipIndex, RIGHT_HAND_SLOT, menu);
             flag = equip->itemCategory == 5;
             LoadEquipIcon(equip->icon, equip->iconPalette, 0x11);
@@ -2255,7 +2351,7 @@ void MenuDraw(void) {
             for (j = 0; j < 5; j++) {
                 acc = &g_AccessoryDefs[g_Status.equipment[j + 2]];
                 MenuDrawStr(acc->name, 112,
-                            30 + ModEquipRow(j + 2) * MOD_EQUIP_PITCH(), menu);
+                            MOD_EQUIP_TEXT_AT(ModEquipRow(j + 2)), menu);
                 LoadEquipIcon(acc->icon, acc->iconPalette, j + 0x12);
             }
 #if defined(MOD_SATURN)
@@ -2263,7 +2359,7 @@ void MenuDraw(void) {
             if (ModHolderOn()) {
                 equipIndex = ModHolderItem();
                 equip = &g_EquipDefs[equipIndex];
-                MenuDrawStr(equip->name, 112, 30 + 2 * MOD_EQUIP_PITCH(), menu);
+                MenuDrawStr(equip->name, 112, MOD_EQUIP_TEXT_AT(2), menu);
                 DrawConsumableCount(equipIndex, 2, menu);
                 LoadEquipIcon(
                     equip->icon, equip->iconPalette, 0x10 + MOD_HOLDER_SLOT);
@@ -2274,12 +2370,11 @@ void MenuDraw(void) {
                 if ((j == 0 || j == 1) && flag) {
                     if (j == 0) {
                         func_800F892C(
-                            j + 0x10, 0x5E, 0x1A + MOD_EQUIP_PITCH() / 2, menu);
+                            j + 0x10, 0x5E, MOD_EQUIP_ICON_HALF(), menu);
                     }
                 } else {
-                    func_800F892C(
-                        j + 0x10, 0x5E,
-                        0x1A + ModEquipRow(j) * MOD_EQUIP_PITCH(), menu);
+                    func_800F892C(j + 0x10, 0x5E,
+                                  MOD_EQUIP_ICON_AT(ModEquipRow(j)), menu);
                 }
             }
             func_800F6618(i, g_MenuStep != 0x40);
@@ -2699,7 +2794,11 @@ void func_800F9F40(void) {
     s32 i;
 
     for (i = 0; i < NUM_SPELLS; i++) {
+#if defined(MOD_EASY_CMD)
+        spellId = i | 0x80; // every spell's name, row i spell i
+#else
         spellId = g_Status.spells[i];
+#endif
         if (spellId & 0x80) {
             spellId ^= 0x80;
             strcpy(buffer, "　　　　　　　　　　　　　　　　　　　　　");
@@ -3273,7 +3372,11 @@ s32 D_800A2DEC[] = {
 
 MenuContextInit g_MenuInit[NUM_MENU] = {
 #if defined(VERSION_US)
+#if defined(MOD_ZHTW)
+    {158, 100, 76, 5 * MOD_ZHTW_MAIN_PITCH, 0x40}, // MENU_DG_MAIN
+#else
     {158, 100, 76, 80, 0x40},  // MENU_DG_MAIN
+#endif
     {0, 24, 360, 200, 0x10},   // MENU_DG_BG
     {0, 24, 360, 97, 0x20},    // MENU_DG_EQUIP_OVERVIEW
     {0, 120, 360, 74, 0x20},   // MENU_DG_EQUIP_SELECTOR
@@ -3655,12 +3758,18 @@ block_4:
             g_PrevEquippedWeapons[RIGHT_HAND_SLOT] = MOD_SPECIAL(0xD8);
         }
         g_ServantPrevious = g_Servant;
+#if defined(MOD_EASY_CMD)
+        // the spells' page lists all eight, so it opens with none
+        // learnt (MenuSpellsDraw)
+        D_801375DC = NUM_SPELLS;
+#else
         for (i = 0; i < NUM_SPELLS; i++) {
             if (!(g_Status.spells[i] & SPELL_FLAG_KNOWN)) {
                 break;
             }
         }
         D_801375DC = i;
+#endif
         for (i = 0; i < LEN(D_801375E0); i++) {
             D_801375E0[i] = 0;
         }
@@ -4376,8 +4485,13 @@ block_4:
         func_800F9F40();
 #if defined(VERSION_US)
         func_800F9808(2);
+#if defined(MOD_EASY_CMD)
+        // row i is spell i
+        id = g_MenuNavigation.cursorSpells;
+#else
         id = g_Status.spells[g_MenuNavigation.cursorSpells];
         id ^= SPELL_FLAG_KNOWN;
+#endif
         ShowText(g_SpellDefs[id].description, 2);
 #endif
         g_MenuStep++;
@@ -4391,8 +4505,13 @@ block_4:
         if (1) {
 #endif
             func_800F9808(2);
+#if defined(MOD_EASY_CMD)
+            // row i is spell i
+            id = g_MenuNavigation.cursorSpells;
+#else
             id = g_Status.spells[g_MenuNavigation.cursorSpells];
             id ^= SPELL_FLAG_KNOWN;
+#endif
             ShowText(g_SpellDefs[id].description, 2);
         }
         if (g_pads[0].tapped & PAD_MENU_BACK) {

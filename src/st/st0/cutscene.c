@@ -3,6 +3,9 @@
 #include "mod_psp_script.h" // the PSP dub toggle's script copies
 #include "../pfn_entity_update.h"
 #include <cutscene.h>
+#ifdef MOD_ZHTW
+#include "../../../mods/sotn-ultimate/src/zhtw/cutscene_mod_zhtw.h"
+#endif
 
 enum DialogueSteps {
     DIALOGUE_INIT,
@@ -341,7 +344,11 @@ void EntityCutscene(Entity* self) {
                     }
                     g_Dialogue.nextCharX = g_Dialogue.nextLineX;
                     if (!(g_Dialogue.unk12 & 1)) {
+#ifdef ZHTW_LINE_SPACING
+                        g_Dialogue.nextLineY += ZHTW_LINE_SPACING;
+#else
                         g_Dialogue.nextLineY += CS_LINE_SPACING;
+#endif
                     }
                     g_Dialogue.nextCharY++;
 #ifdef VERSION_PSP
@@ -773,7 +780,11 @@ void EntityCutscene(Entity* self) {
         };
         buffer_2 = nextByte;
 #else
+#ifdef MOD_ZHTW
+        ZhtwDialogMove(&rect, g_Dialogue.nextCharX, vCoord, &g_Dialogue);
+#else
         MoveImage(&rect, g_Dialogue.nextCharX, vCoord);
+#endif
         g_Dialogue.nextCharX += 2;
 #endif
         break;
@@ -799,7 +810,11 @@ void EntityCutscene(Entity* self) {
         if (g_Dialogue.portraitAnimTimer >= 8) {
 #else
         ScaleCutsceneAvatar(2);
+#ifdef ZHTW_LINE_SPACING
+        if (g_Dialogue.portraitAnimTimer >= ZHTW_SCROLL_FRAMES) {
+#else
         if (g_Dialogue.portraitAnimTimer >= 6) {
+#endif
 #endif
             self->step--;
         }

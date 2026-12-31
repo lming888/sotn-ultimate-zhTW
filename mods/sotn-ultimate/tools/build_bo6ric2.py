@@ -79,7 +79,11 @@ def frames(d, base, start, end):
 def main():
     ric = open(path("build/us/RIC.BIN"), "rb").read()
     ric2 = open(path("build/us/RIC2.BIN"), "rb").read()
-    bo6 = open(path("build/us/BO6.BIN"), "rb").read()
+    # BO6.BIN as linked: a zh-TW write an earlier run left in it (not relinked since) is put back,
+    # so BO6RIC2 starts from the original and build_zhtw.py --apply writes it on its own
+    import psp_script
+    bo6 = psp_script.zhtw_unwritten("build/us/BO6.BIN",
+                                    open(path("build/us/BO6.BIN"), "rb").read())
     rs, bs = syms("build/us/ric.map"), syms("build/us/bobo6.map")
     assert len(ric) == len(ric2)
 

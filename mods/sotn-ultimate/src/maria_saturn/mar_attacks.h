@@ -329,7 +329,7 @@ s32 MarDoAttack(s32 charged) {
     return 1;
 }
 
-// Saturn 060A9E40: R (here Triangle or R1), her backdash: a hop back at
+// Saturn 060A9E40: R (here Triangle), her backdash: a hop back at
 // 4.375 (x 4/5) with a dust puff; RicStepStand step_s 3 ends it
 void MarSetBackdash(void) {
     PLAYER.step = PL_S_STAND;

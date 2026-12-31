@@ -191,6 +191,10 @@ void func_8012CB4C(void) {
 }
 
 void func_8012CC30(s32 arg0) {
+#if defined(MOD_EASY_CMD)
+    // Square: the bite alone (the charge is Circle's, WolfCharge)
+    D_80138444 = 1;
+#else
     if (arg0 == 0) {
         D_80138444 = 1;
         if (g_ButtonCombo[COMBO_QCF].buttonsCorrect == COMBO_COMPLETE &&
@@ -207,7 +211,30 @@ void func_8012CC30(s32 arg0) {
     } else {
         D_80138444 = 1;
     }
+#endif
 }
+#if defined(MOD_EASY_CMD)
+
+// Easy commands (704D0.c): Circle alone is the wolf charge, asked
+// where Square asked for it on the ground (its quarter circle gone; Square
+// keeps the bite). Not done (no Skill of Wolf, too little MP): 0, nothing
+// changed (Circle has no action of its own here)
+static s32 WolfCharge(void) {
+    if (!(g_Player.padTapped & PAD_CIRCLE) ||
+        !IsRelicActive(RELIC_SKILL_OF_WOLF) || !CastSpell(SPELL_WOLF_CHARGE)) {
+        return 0;
+    }
+    D_80138444 = 1;
+    CheckMoveDirection();
+    PLAYER.step_s = 2;
+    D_800B0914 = 4;
+    SetSpeedX(FIX(5));
+    g_CurrentEntity->velocityY = 0;
+    SetPlayerAnim(0xED);
+    LearnSpell(SPELL_WOLF_CHARGE);
+    return 1;
+}
+#endif
 
 void func_8012CCE4(void) {
     PLAYER.velocityY = FIX(-3.5);
@@ -304,6 +331,11 @@ void WolfStepS_1(void) {
         func_8012CED4();
         return;
     }
+#if defined(MOD_EASY_CMD)
+    if (WolfCharge()) {
+        return;
+    }
+#endif
     if (g_Player.padTapped & WOLF_CHARGE_ATK_BTN) {
         func_8012CC30(0);
         return;
@@ -462,6 +494,11 @@ void WolfStepS_2(void) {
 
     switch (D_800B0914) {
     case 0:
+#if defined(MOD_EASY_CMD)
+        if (WolfCharge()) {
+            break;
+        }
+#endif
         if (g_Player.padTapped & WOLF_CHARGE_ATK_BTN) {
             func_8012CC30(0);
             break;
@@ -486,6 +523,11 @@ void WolfStepS_2(void) {
         break;
 
     case 1:
+#if defined(MOD_EASY_CMD)
+        if (WolfCharge()) {
+            break;
+        }
+#endif
         if (g_Player.padTapped & WOLF_CHARGE_ATK_BTN) {
             func_8012CC30(0);
             break;
@@ -502,6 +544,11 @@ void WolfStepS_2(void) {
         }
         break;
     case 2:
+#if defined(MOD_EASY_CMD)
+        if ((abs(PLAYER.velocityX) < FIX(3)) && WolfCharge()) {
+            break;
+        }
+#endif
         if ((g_Player.padTapped & WOLF_CHARGE_ATK_BTN) &&
             (abs(PLAYER.velocityX) < FIX(3))) {
             func_8012CC30(0);
@@ -585,6 +632,11 @@ void WolfStepS_2(void) {
         }
         break;
     case 3:
+#if defined(MOD_EASY_CMD)
+        if ((abs(PLAYER.velocityX) < FIX(3)) && WolfCharge()) {
+            break;
+        }
+#endif
         if ((g_Player.padTapped & WOLF_CHARGE_ATK_BTN) &&
             (abs(PLAYER.velocityX) < FIX(3))) {
             func_8012CC30(0);
@@ -888,6 +940,11 @@ void WolfStepS_3(void) {
         func_8012CED4();
         return;
     }
+#if defined(MOD_EASY_CMD)
+    if (D_800B0914 != 3 && WolfCharge()) {
+        return;
+    }
+#endif
     if (g_Player.padTapped & WOLF_CHARGE_ATK_BTN && D_800B0914 != 3) {
         func_8012CC30(0);
         return;

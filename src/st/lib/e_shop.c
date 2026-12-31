@@ -1013,6 +1013,106 @@ void* func_us_801B0C40(u8* pix, const char* str, s32 x, s32 y, s32 size) {
     return &pix[(size << 4) << 1];
 }
 
+#ifdef MOD_ZHTW
+// zh-TW the shop's two 8x8 text paths draw the Chinese
+// characters' 12x12 glyphs (codes: a lead byte 0x85 up, MOD_ZHTW_LEADS of
+// them, and a trail byte that is not FF) from the heap block's glyph cache
+// (mods/sotn-ultimate/src/zhtw/zhtw_blob.c): ZhtwShopCell(at) the cell of the
+// code at at (its two bytes): v << 8 | u in texture page 0x1C (VRAM x 768 +
+// u / 4, y 256 + v, 12x12 dots), 0 a full-width space. Called at its address
+// (mod_zhtw_build.h's MOD_ZHTW_SHOP_CELL; no string literal here: this file's
+// strings are numbered for the translations).
+#define ZhtwShopCell ((u32 (*)(const char*))MOD_ZHTW_SHOP_CELL)
+#define ZHTW_SHOP_PAGE 0x1C // the glyph cache's texture page
+#define ZHTW_FONT_PAGE 0x1E // the 8x8 font's (every text sprite's at its start)
+
+// func_us_801B1064's string when it has a code (where a character starts, the
+// byte after an FF its pair's: walked as func_us_801B1064 walks it): drawn
+// here, *pprim the sprite after it, 1. No code: 0, nothing drawn. Either way
+// first every sprite from *pprim to the list's end that a code was drawn with
+// (page 0x1C, 12 wide) is an 8x8 one of the font's page again: the shop lays a
+// list's names, counts and prices one after another on one sprite list each
+// frame, so a sprite that was a glyph may be a digit's this frame, and the
+// code that sets a digit's sprite sets no page or size. A code: one 12x12
+// sprite from its cell, 2 dots above the 8x8 line, 12 dots on (no cell: a
+// space, 12 dots, no sprite). Any other byte as func_us_801B1064 draws it.
+static s32 ZhtwShopStr(
+    Primitive** pprim, s16 x, s16 y, const char* str, u16 clut) {
+    Primitive* prim;
+    const char* p;
+    u32 ch, uv;
+
+    for (prim = *pprim; prim; prim = prim->next) {
+        if (prim->tpage == ZHTW_SHOP_PAGE && prim->u1 == 12) {
+            prim->tpage = ZHTW_FONT_PAGE;
+            prim->u1 = prim->v1 = 8;
+        }
+    }
+    for (p = str;;) {
+        ch = (u8)*p++;
+        if (ch == 0xFF) {
+            if (!*p++) {
+                return 0;
+            }
+        } else if (ch - 0x85 < MOD_ZHTW_LEADS && (u8)*p != 0xFF) {
+            break;
+        }
+    }
+    prim = *pprim;
+    for (p = str; prim;) {
+        ch = (u8)*p++;
+        if (ch == 0xFF) {
+            ch = (u8)*p++;
+            if (!ch) {
+                break;
+            }
+        } else if (ch - 0x85 < MOD_ZHTW_LEADS && (u8)*p != 0xFF) {
+            uv = ZhtwShopCell(p - 1);
+            p++;
+            if (uv) {
+                prim->tpage = ZHTW_SHOP_PAGE;
+                prim->clut = clut;
+                prim->u0 = uv;
+                prim->v0 = uv >> 8;
+                prim->u1 = prim->v1 = 12;
+                prim->drawMode = DRAW_DEFAULT;
+                prim->x0 = x;
+                prim->y0 = y - 2;
+                prim = prim->next;
+            }
+            x += 12;
+            continue;
+        }
+        if (ch) { // as func_us_801B1064 (its narrow letters too)
+            prim->clut = clut;
+            prim->u0 = (s8)((ch & 0x0F) << 3);
+            prim->v0 = (s8)((ch & 0xF0) >> 1);
+            prim->drawMode = DRAW_DEFAULT;
+            if (ch == CH('i') || ch == CH('l') || ch == CH('f') ||
+                ch == CH('I')) {
+                x--;
+            } else if (ch == CH('\'')) {
+                x -= 2;
+            }
+            prim->x0 = x;
+            prim->y0 = y;
+            prim = prim->next;
+            if (ch == CH('i') || ch == CH('l')) {
+                x += 7;
+            } else if (ch == CH('\'')) {
+                x += 6;
+            } else {
+                x += 8;
+            }
+        } else {
+            x += 4;
+        }
+    }
+    *pprim = prim;
+    return 1;
+}
+#endif
+
 void func_us_801B0FBC(const char* str, u16 x, u16 y) {
     RECT rect;
     char ch;
@@ -1020,6 +1120,24 @@ void func_us_801B0FBC(const char* str, u16 x, u16 y) {
 loop:
     ch = *str++;
     if (ch) {
+#ifdef MOD_ZHTW
+        // zh-TW: a code: its 12x12 glyph copied from its cache cell, 2 dots
+        // up (the 8x8 line's middle), 3 VRAM units (12 dots) on
+        if ((u8)(ch - 0x85) < MOD_ZHTW_LEADS && (u8)*str != 0xFF) {
+            u32 uv = ZhtwShopCell(str - 1);
+
+            str++;
+            if (uv) {
+                rect.x = 768 + ((uv & 0xFF) >> 2);
+                rect.y = 256 + (uv >> 8);
+                rect.w = 3;
+                rect.h = 12;
+                MoveImage(&rect, x, y - 2);
+            }
+            x += 3;
+            goto loop;
+        }
+#endif
         if (ch == ' ') {
             x++;
             goto loop;
@@ -1046,6 +1164,11 @@ Primitive* func_us_801B1064(
     char ch;
     char* chPtr;
 
+#ifdef MOD_ZHTW
+    if (ZhtwShopStr(&prim, x, y, str, clut)) {
+        return prim;
+    }
+#endif
     chPtr = buffer;
     length = 0;
     for (i = 0; i < 64; i++) {
@@ -1984,6 +2107,21 @@ u16 func_us_801B29C4(void) {
     return itemCount - 7;
 }
 
+// zh-TW the shop's, the tactics' and the bestiary's lists
+// are drawn off screen (7 rows at y 16 + 12k) and shown through two textured
+// quads, v 0xD up to LIST_WIN_V2 on y 0x1E up to LIST_WIN_Y2 (1:1). The 8x8
+// font's 7th row ends at v 95, but a 12x12 glyph is drawn 2 dots above the
+// 8x8 line (ZhtwShopStr), so the 7th row's reaches v 97, one past the game's
+// window: the window one row taller (the shop's 8th row, from v 98, still
+// not shown).
+#ifdef MOD_ZHTW
+#define LIST_WIN_V2 0x62
+#define LIST_WIN_Y2 0x73
+#else
+#define LIST_WIN_V2 0x61
+#define LIST_WIN_Y2 0x72
+#endif
+
 void func_us_801B2BE4(Entity* self) {
     Primitive* prim;
     s32 i;
@@ -2051,10 +2189,10 @@ void func_us_801B2BE4(Entity* self) {
                     prim->u0 = prim->u2 = (i - 8) * 0x6C + 8;
                     prim->u1 = prim->u3 = prim->u0 + 0x6C;
                     prim->v0 = prim->v1 = 0xD;
-                    prim->v2 = prim->v3 = 0x61;
+                    prim->v2 = prim->v3 = LIST_WIN_V2;
                     prim->x0 = prim->x1 = prim->x2 = prim->x3 = 0x80;
                     prim->y0 = prim->y1 = 0x1E;
-                    prim->y2 = prim->y3 = 0x72;
+                    prim->y2 = prim->y3 = LIST_WIN_Y2;
                     prim->priority = 0x1FC;
                     prim->drawMode = DRAW_HIDE;
                 } else if (i == 10) {
@@ -3944,10 +4082,10 @@ void func_us_801B6324(Entity* self) {
                     prim->u0 = prim->u2 = (i - 8) * 0x5C + 8;
                     prim->u1 = prim->u3 = prim->u0 + 0x5C;
                     prim->v0 = prim->v1 = 0xD;
-                    prim->v2 = prim->v3 = 0x61;
+                    prim->v2 = prim->v3 = LIST_WIN_V2;
                     prim->x0 = prim->x1 = prim->x2 = prim->x3 = 0x80;
                     prim->y0 = prim->y1 = 0x1E;
-                    prim->y2 = prim->y3 = 0x72;
+                    prim->y2 = prim->y3 = LIST_WIN_Y2;
                     prim->priority = 0x1FC;
                     prim->drawMode = DRAW_HIDE;
                 } else if (i == 10) {
@@ -4287,10 +4425,10 @@ void func_us_801B6F30(Entity* self) {
 #endif
                     prim->u1 = prim->u3 = prim->u0 + 0x74;
                     prim->v0 = prim->v1 = 0xD;
-                    prim->v2 = prim->v3 = 0x61;
+                    prim->v2 = prim->v3 = LIST_WIN_V2;
                     prim->x0 = prim->x1 = prim->x2 = prim->x3 = 0x80;
                     prim->y0 = prim->y1 = 0x1E;
-                    prim->y2 = prim->y3 = 0x72;
+                    prim->y2 = prim->y3 = LIST_WIN_Y2;
                     prim->priority = 0x1FC;
                     prim->drawMode = DRAW_HIDE;
                 } else if (i == 10) {
@@ -4681,12 +4819,41 @@ const char* func_us_801B7C94(u16 itemId) {
     return name;
 }
 
+// zh-TW the bestiary page's right column (func_us_801B7DF8). The game
+// draws each element heading (Strong VS., Immune, Weak VS., Absorb) at y, its
+// value line 9 below (func_us_801B7D10), the drop item lines 10 apart and Exp
+// at 0xA6, all 8x8 (8 rows). A 12x12 glyph is drawn 2 dots above the 8x8 line
+// (ZhtwShopStr; Fusion Pixel's ink is the cell's rows 1-11, so y - 1 to y + 9):
+// a Chinese heading and the None under it overlapped by 3 rows, the drop lines
+// by 2. Twelve 11-row lines do not fit the column (y 50 to the description at
+// 0xB4), so under MOD_ZHTW None goes on its heading's line, right of it (x
+// LIB_NONE_X: the heading's 2 glyphs end at 0x98); the 8x8 element names keep
+// x 0x84 and 0x1C steps on the value line, now 11 below the heading; the drop
+// heading stays at 0x85, its two item lines and Exp go 12 apart. Each line
+// clears the next by a row. Off: the game's numbers.
+#ifdef MOD_ZHTW
+#define LIB_VAL_DY 0x0B
+#define LIB_NONE_X 0x9C
+#define LIB_NONE_DY LIB_VAL_DY
+#define LIB_DROP1_Y 0x91
+#define LIB_DROP2_Y 0x9D
+#define LIB_EXP_Y 0xA9
+#else
+#define LIB_VAL_DY 0x09
+#define LIB_NONE_X 0x84
+#define LIB_NONE_DY 0
+#define LIB_DROP1_Y 0x8F
+#define LIB_DROP2_Y 0x99
+#define LIB_EXP_Y 0xA6
+#endif
+
 Primitive* func_us_801B7D10(Primitive* prim, u16 arg1, s16 posY) {
     s16 x = 0x84;
     s16 y = 8;
     s32 i;
     if ((arg1 & ELEMENT_ALL) == 0) {
-        prim = func_us_801B1064(prim, 0x84, posY, D_us_8018181C[0], 0x159);
+        prim = func_us_801B1064(
+            prim, LIB_NONE_X, posY - LIB_NONE_DY, D_us_8018181C[0], 0x159);
     } else {
         for (i = 0; i < LEN(D_us_801818A8); i++) {
             if (arg1 & D_us_801818A8[i]) {
@@ -4735,19 +4902,19 @@ void func_us_801B7DF8(Primitive* prim, Entity* arg1, s16 enemyId) {
     posY = 0x34;
     prim = func_us_801B1064(
         prim, posX, posY, D_us_801818C0[7], 0x196); // "Strong VS."
-    prim = func_us_801B7D10(prim, LIB_STRONG, 0x3D);
+    prim = func_us_801B7D10(prim, LIB_STRONG, 0x34 + LIB_VAL_DY);
     posY += 0x14;
     prim =
         func_us_801B1064(prim, posX, posY, D_us_801818C0[8], 0x196); // "Immune"
-    prim = func_us_801B7D10(prim, LIB_IMMUNE, 0x51);
+    prim = func_us_801B7D10(prim, LIB_IMMUNE, 0x48 + LIB_VAL_DY);
     posY += 0x14;
     prim = func_us_801B1064(
         prim, posX, posY, D_us_801818C0[9], 0x196); // "Weak VS."
-    prim = func_us_801B7D10(prim, enemyDef->weaknesses, 0x65);
+    prim = func_us_801B7D10(prim, enemyDef->weaknesses, 0x5C + LIB_VAL_DY);
     posY += 0x14;
     prim = func_us_801B1064(
         prim, posX, posY, D_us_801818C0[10], 0x196); // "Absorb"
-    prim = func_us_801B7D10(prim, enemyDef->absorbs, 0x79);
+    prim = func_us_801B7D10(prim, enemyDef->absorbs, 0x70 + LIB_VAL_DY);
 
     posX = 0x18;
     prim = func_us_801B1064(prim, posX, 0x28, enemyDef->name, 0x196);
@@ -4799,13 +4966,14 @@ void func_us_801B7DF8(Primitive* prim, Entity* arg1, s16 enemyId) {
         prim = prim->next;
     }
     posX = 0x80;
-    prim = func_us_801B1064(prim, posX, 0xA6, D_us_801818C0[3], 0x196); // "Exp"
+    prim = func_us_801B1064(
+        prim, posX, LIB_EXP_Y, D_us_801818C0[3], 0x196); // "Exp"
     posX += 0x1C;
     func_us_801B3EC8(prim, enemyDef->exp, 4);
     for (i = 0; i < 4; i++) {
         prim->clut = PAL_UNK_196;
         prim->x0 = posX;
-        prim->y0 = 0xA6;
+        prim->y0 = LIB_EXP_Y;
         prim = prim->next;
         posX += 8;
     }
@@ -4818,16 +4986,17 @@ void func_us_801B7DF8(Primitive* prim, Entity* arg1, s16 enemyId) {
     } else {
         clut = 0x159;
     }
-    prim = func_us_801B1064(prim, 0x84, 0x8F, func_us_801B7C94(posX), clut);
+    prim =
+        func_us_801B1064(prim, 0x84, LIB_DROP1_Y, func_us_801B7C94(posX), clut);
     params = LIB_BIT(arg1->params);
     if ((g_CastleFlags[(params >> 3) + ENEMY_LIST_RAREDROP_1B0] &
          (1 << (params & 7))) ||
         !enemyDef->rareItemId) {
-        prim = func_us_801B1064(
-            prim, 0x84, 0x99, func_us_801B7C94(enemyDef->rareItemId), clut);
+        prim = func_us_801B1064(prim, 0x84, LIB_DROP2_Y,
+                                func_us_801B7C94(enemyDef->rareItemId), clut);
     } else {
         prim = func_us_801B1064(
-            prim, 0x84, 0x99, D_us_801818EC, 0x196); // "????????"
+            prim, 0x84, LIB_DROP2_Y, D_us_801818EC, 0x196); // "????????"
     }
     while (prim != NULL) {
         prim->drawMode = DRAW_HIDE;

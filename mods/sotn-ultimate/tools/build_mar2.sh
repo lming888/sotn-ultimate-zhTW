@@ -36,6 +36,14 @@ fi
 for n in font_eu hud_sp hud_it hud_ge hud_fr; do
     [ -f "src/maria/gen/$n.h" ] || echo "0, // not on the US UMD; unused" > "src/maria/gen/$n.h"
 done
+# zh-TW: her HUD plate's MARIA as 瑪莉亞 (zh_mar2_hud.py): $OUT/zh/gen/hud_en.h, and a copy of
+# ovl_load.c next to it that the loop below compiles instead (its own folder first for
+# "gen/hud_en.h", -iquote src/maria for the rest); the off build compiles src/maria as before
+ZH_HUD=
+if [ "${MOD_ZHTW:-0}" = 1 ]; then
+    .venv/bin/python mods/sotn-ultimate/tools/zh_mar2_hud.py --install "$OUT/zh"
+    ZH_HUD="$OUT/zh"
+fi
 
 CC=mipsel-linux-gnu-gcc
 CFLAGS="-mno-abicalls -G0 -fno-pic -g -O2 -Iinclude -Iinclude/psxsdk -Isrc/maria -msoft-float -march=3000
@@ -47,7 +55,11 @@ objs="$OUT/mar2.o"
 $CC $CFLAGS -c mods/sotn-ultimate/src/maria_psp/mar2.c -o "$OUT/mar2.o"
 for c in src/maria/*.c; do
     b=$(basename "$c" .c)
-    $CC $CFLAGS -c "$c" -o "$OUT/$b.o"
+    if [ -n "$ZH_HUD" ] && [ "$b" = ovl_load ]; then
+        $CC $CFLAGS -iquote src/maria -c "$ZH_HUD/ovl_load.c" -o "$OUT/$b.o"
+    else
+        $CC $CFLAGS -c "$c" -o "$OUT/$b.o"
+    fi
     objs="$objs $OUT/$b.o"
 done
 

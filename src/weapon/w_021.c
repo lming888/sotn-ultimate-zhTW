@@ -31,6 +31,19 @@ void func_97000_8017AB54(u8* str, u8 lowerLeft) {
     // serves two purposes, use #define for dual names
     u16 dualVar = 0;
 #define charcount dualVar
+#ifdef MOD_ZHTW
+    // zh-TW a name with Chinese (a Meal ticket's
+    // prize, from a hand) goes to the heap block's popup entry (ZhtwPopup,
+    // mods/sotn-ultimate/src/zhtw/zhtw_blob.c), which calls this again with
+    // the name's layout and makes the sprites glyphs (the end of this function
+    // moves them for this layout, as holder_code.c's ModBottomCornerText);
+    // any other name comes back as it is
+    str = ((u8 * (*)(u8*, s32, void*)) MOD_ZHTW_POPUP_ENTRY)(
+        str, lowerLeft, func_97000_8017AB54);
+    if (!str) {
+        return;
+    }
+#endif
     for (i = 0; i < 64; i++) {
         *chIdx++ = 0;
     }
@@ -176,6 +189,32 @@ void func_97000_8017AB54(u8* str, u8 lowerLeft) {
             xpos += 8;
         }
     }
+#ifdef MOD_ZHTW
+    // zh-TW: in the popup entry's layout a Chinese character is its tag cell
+    // (0xFE: u 0x70, v 0x78) and a 0, 16 dots in this layout (every byte 8),
+    // 12 wanted: each one's sprite and those after it 4 dots left, the box's
+    // right side with them (English: no tag, nothing moves)
+    {
+        Primitive* box =
+            &g_PrimBuf[g_unkGraphicsStruct.BottomCornerTextPrims];
+        s16 shift = 0;
+
+        for (prim = box->next->next->next->next; prim != NULL;
+             prim = prim->next) {
+            prim->x0 -= shift;
+            if (prim->u0 == 0x70 && prim->v0 == 0x78) {
+                shift += 4;
+            }
+        }
+        box->x1 -= shift;
+        box->x3 -= shift;
+        prim = box->next->next;
+        prim->x0 -= shift;
+        prim = prim->next;
+        prim->x1 -= shift;
+        prim->x3 -= shift;
+    }
+#endif
     g_unkGraphicsStruct.BottomCornerTextTimer = 0x130;
 }
 

@@ -457,7 +457,17 @@ NAME_SPACE = 8
 
 
 def stage_name_pixels():
-    """the 128x128 4bpp name image, as packed bytes (low nibble first)"""
+    """the 128x128 4bpp name image, as packed bytes (low nibble first); the
+    zh-TW build's (MOD_ZHTW=1) has the name in Chinese (zh_stage_name_art.py)"""
+    packed = stage_name_pixels_en()
+    if os.environ.get("MOD_ZHTW") == "1":
+        import zh_stage_name_art
+        return zh_stage_name_art.zh_mod_pixels("TE2", packed)
+    return packed
+
+
+def stage_name_pixels_en():
+    """the English name image, as packed bytes"""
     strips = {k: ga.name_strip(p) for k, p in NAME_SOURCES.items()}
     masks = {k: ga.glyph_masks(s) for k, s in strips.items()}
     placed, cursor = [], 0

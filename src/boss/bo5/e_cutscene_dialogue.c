@@ -2,6 +2,12 @@
 #include "bo5.h"
 #include "mod_psp_script.h" // the PSP dub toggle's script copies
 #include <cutscene.h>
+// SOTN Ultimate zh-TW: the Chinese layout's values for the C helpers below
+// (CutsceneUnk1, CutsceneUnk4); build_zhtw.py patches the line spacing and the
+// scroll into the machine code
+#ifdef MOD_ZHTW
+#include "../../../mods/sotn-ultimate/src/zhtw/cutscene_mod_zhtw.h"
+#endif
 
 extern Dialogue g_Dialogue;
 extern const char* actor_names[];

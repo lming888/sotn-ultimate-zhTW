@@ -171,6 +171,7 @@ def main():
         retail = open(os.path.join(ROOT, "disks/us", retail_rel), "rb").read()
         for binpath, mapfile in bins:
             b = open(os.path.join(ROOT, binpath), "rb").read()
+            orig = P.zhtw_unwritten(binpath, b)  # the PS1 script before zh-TW wrote its dialogue
             spill = sym(mapfile, "g_ModPspSpill")
             plan = plans.get(ovl, {}).get("spill")
             copies = 0
@@ -185,11 +186,11 @@ def main():
                     # (with the parts its jumps reach past its END: BO6 0x8019A2FB)
                     rt, off = P.retail_script(retail, sc, ovl)
                     blob = P.assemble(rt)
-                if off is None or b[off:off + len(blob)] != blob:
+                if off is None or orig[off:off + len(blob)] != blob:
                     bad("%s: %s: the PS1 script %s is not the retail one" % (binpath, ovl, sc.get("sym", hex(off or 0))))
                     continue
                 nscripts += 1
-                ps1 = read_script(b, off, off + len(blob))
+                ps1 = read_script(orig, off, off + len(blob))
                 for vid in text_voices(ps1):
                     if vid in extra:
                         bad("%s: PS1 script plays the PSP-only line 0x%X" % (ovl, vid))

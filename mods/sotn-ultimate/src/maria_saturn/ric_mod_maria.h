@@ -57,7 +57,13 @@ extern AnimationFrame mar_anim_throw_b[];
 extern AnimationFrame mar_anim_stop_run_b[];
 extern AnimationFrame mar_anim_hit_air[];
 // her command specials (mar_specials.h)
+#if defined(MOD_EASY_CMD)
+// Easy commands (src/ric/pl_main.c MarSatSimpleTry): a
+// special's last step (mar_specials.h)
+s32 MarTrySpecial(s32 move);
+#else
 void MarCheckSpecials(void);
+#endif
 void MarStepSpecial(void);
 void MarChainAnim(void);
 void MarBeastsPal(s32 on);

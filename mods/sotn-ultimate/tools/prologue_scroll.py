@@ -22,7 +22,21 @@ width) / 2 in VRAM words, width = 3 a letter, 2 a space, as retail's
                              builder/node/psp_text_tokens.py)
   prologue_scroll.py --off   the same without the PSP copy (MOD_PSP_DUB=0)
   prologue_scroll.py --apply fill the PSP copy in build/us/ST0.BIN
-  prologue_scroll.py --check only check that
+  prologue_scroll.py --check only check that (and, MOD_ZHTW=1, that ST0.BIN's
+                             Chinese scripts are this tree's)
+
+zh-TW (MOD_ZHTW=1): each dub's Chinese (zhtw/strings/A12.tsv, the rows
+A12.st0.<the English array>_<paragraph>.<dub>, {01xx} its line breaks) goes
+into the header too, under #ifdef MOD_ZHTW (g_ModScrollZhUs / Jp / Psp, the
+same shape), in the codes of the build's codebook (zhtw_glyphs.zhtw_codebook);
+ModPrologueScript then picks the dub's Chinese. Each paragraph has its
+English's lines (the subtitle follows the narration line by line); x is the
+English's centring with 3101C_psx.c's double-width drawing: a character 6
+(ZH_GLYPH), a space 4 (ZH_SPACE). The English copies stay as they are
+(zhtw_extract.py reads their text; the release blanks the PSP English as
+before); the PSP dub's Chinese is our translation, compiled in like the JP
+copy, not filled from the UMD (the release's blanking takes PSPBIN text only,
+as with the PSP and JP dubs' Chinese dialogue).
 
 The music: src/st/st0/prologue_scroll.c plays MU_MOD_PROLOGUE_JP (the
 Saturn's SD21, Moonlight Nocturne with the Japanese narration) or
@@ -32,6 +46,8 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 PSP_ST0 = os.path.join(ROOT, "disks/psp/PSPBIN/st0.bin")
@@ -47,6 +63,16 @@ MAX_WIDTH = 116
 # digits, , . ' and (the mod's case) -; others (? ! : ...) land on wrong
 # codes through its 'Ａ' - 'A' + ch arithmetic
 CHARS = re.compile(r"^[A-Za-z0-9 ,.'\-]*$")
+# zh-TW (MOD_ZHTW=1)
+RETAIL_H = os.path.join(ROOT, "src/st/st0/prologue_cutscene_script.h")
+ZH_STRINGS = os.path.join(ROOT, "mods/sotn-ultimate/zhtw/strings")
+ZH_FILE = "A12.tsv"
+ZH_GLYPH = 6    # VRAM units a character takes drawn twice as wide (3101C_psx.c ZH_SCROLL_GLYPH)
+ZH_SPACE = 4    # a space (ZH_SCROLL_SPACE)
+ZH_BREAK = re.compile(r"\{01[0-9A-F]{2}\}")
+# (dub, the English array its A12 ids name, the Chinese array)
+ZH_DUBS = (("us", "prologue_script_en", "g_ModScrollZhUs"), ("jp", "g_ModScrollJp", "g_ModScrollZhJp"),
+           ("psp", "g_ModScrollPsp", "g_ModScrollZhPsp"))
 
 
 def width(line):
@@ -98,6 +124,125 @@ def jp_paragraphs():
     return json.load(open(RT_JSON, encoding="utf-8"))["paragraphs"]
 
 
+def zh_on():
+    return os.environ.get("MOD_ZHTW") == "1"
+
+
+def zh_width(b):
+    """a Chinese line's width (its bytes): a byte 0x80 up and the next one a character, any other byte
+    a letter (both ZH_GLYPH), a space ZH_SPACE"""
+    w, i = 0, 0
+    while i < len(b):
+        w += ZH_SPACE if b[i] == 0x20 else ZH_GLYPH
+        i += 2 if b[i] >= 0x80 else 1
+    return w
+
+
+def zh_x(b, where):
+    w = zh_width(b)
+    assert w <= MAX_WIDTH, "%s: %r is %d wide (max %d)" % (where, b, w, MAX_WIDTH)
+    return max(0, (CENTRE - w) // 2)
+
+
+def zh_script(paragraphs, where):
+    """script() of Chinese lines (bytes), each x zh_x's"""
+    lines = [(line, k == len(p) - 1) for p in paragraphs for k, line in enumerate(p)]
+    out = bytearray([zh_x(lines[0][0], where)])
+    for i, (line, last) in enumerate(lines):
+        out += line
+        if i + 1 < len(lines):
+            out += bytes([2 if last else 1, zh_x(lines[i + 1][0], where)])
+    return bytes(out + b"\0")
+
+
+def zh_paragraphs(table, sym, dub, english, codes):
+    """the dub's Chinese paragraphs, each its lines in codes (zhtw_glyphs.encode): table's rows
+    A12.st0.<sym>_<NNN>.<dub>, NNN english's paragraphs (lists of lines). Exits naming the id: a
+    paragraph with no row, a row past english's, other lines than its English's, an escape other than
+    {01xx}, an empty line, a character with no code"""
+    import zhtw_glyphs as G
+    out = []
+    for k, en in enumerate(english):
+        rid = "A12.st0.%s_%03d.%s" % (sym, k, dub)
+        zh = table.get(rid)
+        if zh is None:
+            sys.exit("prologue_scroll: zh-TW %s: no translation in %s" % (rid, ZH_FILE))
+        lines = ZH_BREAK.split(zh)
+        if len(lines) != len(en):
+            sys.exit("prologue_scroll: zh-TW %s: %d lines, the English %d (the subtitle follows the"
+                     " narration line by line)" % (rid, len(lines), len(en)))
+        enc = []
+        for ln in lines:
+            if "{" in ln or "}" in ln:
+                sys.exit("prologue_scroll: zh-TW %s: an escape other than {01xx}: %r" % (rid, ln))
+            if not ln.strip():
+                sys.exit("prologue_scroll: zh-TW %s: an empty line" % rid)
+            try:
+                enc.append(G.encode(ln, codes))
+            except ValueError as err:
+                sys.exit("prologue_scroll: zh-TW %s: cannot encode %r: %s" % (rid, ln, err))
+        out.append(enc)
+    ids = {"A12.st0.%s_%03d.%s" % (sym, k, dub) for k in range(len(english))}
+    extra = sorted(i for i in table if i.startswith("A12.st0.%s_" % sym) and i.endswith("." + dub) and i not in ids)
+    if extra:
+        sys.exit("prologue_scroll: zh-TW %s: no such paragraph (the English has %d)" % (" ".join(extra), len(english)))
+    return out
+
+
+def retail_paragraphs():
+    """the PS1 dub's English paragraphs (lines): the US prologue_script_en of prologue_cutscene_script.h
+    (after its #else; C string literals, \\xHH escapes)"""
+    src = open(RETAIL_H).read()
+    m = re.search(r"prologue_script_en\[\] =(.*?);", src[src.index("#else"):], re.S)
+    raw = bytearray()
+    for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)):
+        i = 0
+        while i < len(lit):
+            if lit.startswith("\\x", i):
+                j = i + 2
+                while j < len(lit) and lit[j] in "0123456789abcdefABCDEF":
+                    j += 1
+                raw.append(int(lit[i + 2:j], 16))
+                i = j
+            else:
+                assert lit[i] != "\\", "prologue_cutscene_script.h: escape %r" % lit[i:i + 2]
+                raw.append(ord(lit[i]))
+                i += 1
+    raw.append(0)   # (the literal's own)
+    paras, cur, line, i = [], [], b"", 0
+    while raw[i]:
+        if raw[i] in (1, 2):
+            cur.append(line.decode("ascii"))
+            line = b""
+            if raw[i] == 2:
+                paras.append(cur)
+                cur = []
+            i += 2
+            continue
+        line += bytes([raw[i]])
+        i += 1
+    cur.append(line.decode("ascii"))
+    paras.append(cur)
+    return paras
+
+
+def zh_scripts(off):
+    """MOD_ZHTW=1: {the Chinese array: its script} of each dub (the PSP one unless off)"""
+    import zhtw_glyphs as G
+    try:
+        table = {i: zh for i, zh, _ in G.read_tsv(os.path.join(ZH_STRINGS, ZH_FILE))}
+        codes = G.zhtw_codebook(ZH_STRINGS)
+    except (OSError, ValueError) as err:
+        sys.exit("prologue_scroll: zh-TW: %s" % err)
+    english = {"us": retail_paragraphs, "jp": jp_paragraphs, "psp": psp_paragraphs}
+    out = {}
+    for dub, sym, arr in ZH_DUBS:
+        if dub == "psp" and off:
+            continue
+        out[arr] = zh_script(zh_paragraphs(table, sym, dub, english[dub](), codes), "zh-TW " + arr)
+    return out
+
+
 def c_bytes(b):
     rows = [", ".join("0x%02X" % x for x in b[i:i + 12]) for i in range(0, len(b), 12)]
     return "\n".join("    " + r + "," for r in rows)
@@ -106,6 +251,7 @@ def c_bytes(b):
 def generate(off):
     jp = script(jp_paragraphs(), "retranslation")
     psp = None if off else script(psp_paragraphs(), "PSP scroll")
+    zh = zh_scripts(off) if zh_on() else None
     s = ("// Generated by mods/sotn-ultimate/tools/prologue_scroll.py, do not edit\n"
          "// The prologue scroll's text per dub (3101C_psx.c func_801B1298): the\n"
          "// JP dub's English retranslation (Gemini, throughhim413, Tom; used with\n"
@@ -113,22 +259,46 @@ def generate(off):
          "// line's x, then a retail-format script\n"
          "#if defined(MOD_SATURN) && defined(VERSION_US)\n"
          "#define MOD_PROLOGUE_SCROLL\n"
-         "static const u8 g_ModScrollJp[%d] = {\n%s\n};\n" % (len(jp), c_bytes(jp)))
+         "static const u8 g_ModScrollJp[%d]%s = {\n%s\n};\n"
+         % (len(jp), " __attribute__((used))" if zh else "", c_bytes(jp)))
     if psp:
         s += ("#define MOD_PROLOGUE_SCROLL_PSP\n"
               "// filled from the UMD by prologue_scroll.py --apply\n"
               "u8 g_ModScrollPsp[%d] __attribute__((section(\".rodata\"))) = {0};\n" % len(psp))
+    if zh:
+        s += ("#ifdef MOD_ZHTW\n"
+              "// zh-TW: each dub's Chinese (zhtw/strings/A12.tsv) in the codebook's codes, the\n"
+              "// same shape, each line's x for the double-width drawing (3101C_psx.c\n"
+              "// ModZhScrollChar); the English above stays (zhtw_extract.py reads it)\n"
+              "#define MOD_PROLOGUE_SCROLL_ZHTW\n")
+        for _, _, arr in ZH_DUBS:
+            if arr in zh:
+                s += "const u8 %s[%d] = {\n%s\n};\n" % (arr, len(zh[arr]), c_bytes(zh[arr]))
+        s += "#endif\n"
     s += ("static u16 g_ModScrollX; // the first line's x\n"
           "static u8* ModPrologueScript(u8* script) {\n"
           "    const u8* s = NULL;\n"
-          "\n"
-          "    if (MOD_JP_DUB_ON()) {\n"
+          "\n")
+    if zh:
+        s += ("#ifdef MOD_PROLOGUE_SCROLL_ZHTW\n"
+              "    if (MOD_JP_DUB_ON()) {\n"
+              "        s = g_ModScrollZhJp;\n")
+        if "g_ModScrollZhPsp" in zh:
+            s += ("    } else if (MOD_PSP_DUB_ON()) {\n"
+                  "        s = g_ModScrollZhPsp;\n")
+        s += ("    } else {\n"
+              "        s = g_ModScrollZhUs;\n"
+              "    }\n"
+              "#else\n")
+    s += ("    if (MOD_JP_DUB_ON()) {\n"
           "        s = g_ModScrollJp;\n")
     if psp:
         s += ("    } else if (MOD_PSP_DUB_ON() && g_ModScrollPsp[1]) {\n"
               "        s = g_ModScrollPsp;\n")
-    s += ("    }\n"
-          "    if (!s) {\n"
+    s += "    }\n"
+    if zh:
+        s += "#endif\n"
+    s += ("    if (!s) {\n"
           "        g_ModScrollX = 0x16; // retail's (func_801B101C)\n"
           "        return script;\n"
           "    }\n"
@@ -143,10 +313,32 @@ def generate(off):
     lines = [] if off else [line for p in psp_paragraphs() for line in p]
     json.dump({"file": "ST/ST0/ST0.BIN", "tokens": lines,
                "psp": psp.hex() if psp else None}, open(TOKENS, "w"))
-    print("prologue scroll: JP %d bytes%s" % (len(jp), "" if off else ", PSP %d bytes" % len(psp)))
+    print("prologue scroll: JP %d bytes%s%s" % (len(jp), "" if off else ", PSP %d bytes" % len(psp),
+          "; zh-TW %s" % ", ".join("%s %d bytes" % (a[len("g_ModScrollZh"):], len(b)) for a, b in zh.items())
+          if zh else ""))
+
+
+def zh_check():
+    """MOD_ZHTW=1: ST0.BIN's Chinese scripts (the map's g_ModScrollZh*) are zh_scripts' now (A12.tsv and the
+    codebook as they are: a character added anywhere moves codes); exits naming the one that is not"""
+    want = zh_scripts(not json.load(open(TOKENS))["psp"])
+    m = open(MAP).read()
+    b = open(BIN, "rb").read()
+    for arr, s in want.items():
+        a = re.search(r"0x([0-9a-f]+)\s+%s\n" % arr, m)
+        if not a:
+            sys.exit("prologue_scroll: stst0.map: %s not linked (mod_prologue_scroll.h made without"
+                     " MOD_ZHTW=1?): run build_disc.sh" % arr)
+        o = int(a[1], 16) - BASE
+        if b[o:o + len(s)] != s:
+            sys.exit("prologue_scroll: build/us/ST0.BIN at 0x%X: %s is not this tree's Chinese (A12.tsv or"
+                     " the codebook changed): run build_disc.sh" % (o, arr))
+    print("prologue scroll: zh-TW %s in place" % ", ".join(sorted(want)))
 
 
 def apply(check):
+    if check and zh_on():
+        zh_check()
     plan = json.load(open(TOKENS))
     if not plan["psp"]:
         return

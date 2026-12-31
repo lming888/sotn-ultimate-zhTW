@@ -13,9 +13,15 @@ Fills g_ModTopRic2 (mods/sotn-ultimate/src/richter_saturn/mod_ric2.h) in build/u
 sprites 16 and 17 (same sizes, written over the PS1's at run time) and the
 RIC2 palette 0x120 (his own) as TOP clut 0x230 {count, {id, pad, 16 colours}};
 ModTopRic2Apply copies them when the actor starts. Run after build_ric2.py.
+
+The linker leaves the block all zero, so any relink of TOP empties it again:
+build_disc.sh runs this after its last link (and remakes the image when it
+prints "changed"); a block that already holds the coat is
+left as it is ("(already)"), anything else in it is a FAIL.
 """
 import os
 import struct
+import sys
 
 import build_bo6ric2 as B
 
@@ -57,11 +63,17 @@ def main():
     out += struct.pack("<I", len(pals)) + b"".join(pals)
     assert len(out) <= WORDS * 4, "g_ModTopRic2 too small: %d" % len(out)
     at = ts["g_ModTopRic2"] - TOP_RAM
-    assert not any(top[at:at + WORDS * 4]), "g_ModTopRic2 not empty"
-    top[at:at + len(out)] = out
+    want = out + bytes(WORDS * 4 - len(out))
+    line = "TOP coat: 2 sprites, %d palettes, %d of %d bytes" % (len(pals), len(out), WORDS * 4)
+    cur = bytes(top[at:at + WORDS * 4])
+    if cur == want:
+        print(line + " (already)")
+        return
+    if any(cur):
+        sys.exit("FAIL build/us/TOP.BIN: g_ModTopRic2 holds something else than the coat")
+    top[at:at + WORDS * 4] = want
     open(B.path("build/us/TOP.BIN"), "wb").write(top)
-    print("TOP coat: 2 sprites, %d palettes, %d of %d bytes" % (
-        len(pals), len(out), WORDS * 4))
+    print(line + ", changed")
 
 
 if __name__ == "__main__":

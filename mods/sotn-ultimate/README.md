@@ -198,7 +198,7 @@ The main switches are in `include/game.h`, near `NUM_AVAIL_RELICS`.
 | `MOD_WIGHT_PS1_SPIRIT`, `MOD_WIGHT_PS1_GLOW` | `include/game.h` | PS1-style effects for the Soul Prison Wight (`mods/sotn-ultimate/src/enemies/e_mod_wight.h`). |
 | `MOD_GDN_PS1_TILES`, `MOD_PRS_PS1_TILES` | `include/game.h` | Asset tools only. They redraw the Garden and Prison stairs and stonework from PS1 tiles (`mods/sotn-ultimate/tools/gdn_tile_swap.py`, the cells in `mods/sotn-ultimate/tools/gdn_ps1_tiles`, `prs_ps1_tiles`). |
 | `MOD_SATURN_MARIA` | `include/game.h` | Shows Maria on the Saturn-style character select and makes her playable. |
-| `MOD_SKIP_ANY_CUTSCENE` | `include/game.h` | START skips any scene from a fresh game. DRA starts with every "scene seen" bit set (`MOD_ALL_SCENES_SEEN`). Those bits are read only by the skip checks. |
+| `MOD_SKIP_ANY_CUTSCENE` | `include/game.h` | START skips any scene from a fresh game: DRA starts with every "scene seen" bit set (`MOD_ALL_SCENES_SEEN`, 0xFFFFFFFF). With `MOD_ZHTW` only the prologue's scrolling text skips from the start (`MOD_ALL_SCENES_SEEN` 0x00000002, the bit `src/st/st0/prologue_scroll.c` reads); every other scene skips as retail, once seen or once the game is cleared, and a save from before still skips them all. Those bits are read only by the skip checks. |
 | `MOD_DRA_STRIP` | `src/dra/dra.h` | US DRA code that can never run is left out (section 2.4). |
 | `MOD_DRA_CONFIG` | `src/dra/config_us.c` | Only DRA's copy of `src/config_us.h` gets the modded tables. SEL includes the same header and must stay byte-identical to retail. |
 | `MOD_SAVE_DRA` | `src/dra/save_mgr.c` | Marks DRA's copy of `src/save_mgr.h`. DRA writes saves; SEL converts them on load. |

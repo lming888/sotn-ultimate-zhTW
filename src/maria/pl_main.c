@@ -4,6 +4,10 @@
 #include "../get_lang.h"
 
 #include "../destroy_entity.h"
+#if defined(MOD_EASY_CMD)
+// Easy commands (simple_cmd.h): every zh-TW build
+#include "../../mods/sotn-ultimate/src/commands/simple_cmd.h"
+#endif
 
 s32 mar_80175958[32];
 s32 mar_801759D8[32];
@@ -332,6 +336,64 @@ static void CheckStageCollision(bool arg0) {
     }
 }
 
+#if defined(MOD_EASY_CMD)
+// (R2 alone, SC_PAD_MAR2_BLADE_DASH, on the ground) Easy
+// commands' blade dash (流光旋衝) where the game's own command's last step let
+// it (stand, walk, crouch, jump, fall; not under a ceiling nor in another
+// move), from a run too (her R1 / L1 dash), the way she faces
+// (MarSetBladeDash's MarSetSpeedX goes by facingLeft: to go the other way she
+// turns first)
+static s32 MarTryBladeDash(void) {
+    if (PLAYER.step == PL_S_STAND || PLAYER.step == PL_S_WALK ||
+        PLAYER.step == PL_S_CROUCH || PLAYER.step == PL_S_JUMP ||
+        PLAYER.step == PL_S_FALL || PLAYER.step == PL_S_RUN) {
+        if (g_Player.unk72) {
+            g_MarComboButtons[0].buttonsCorrect = 0;
+        } else if (!g_Player.unk46) {
+            MarSetBladeDash();
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// the high jump's last step as the game's own command had it after
+// its X press upstream, for Easy commands' L2 (
+// SC_PAD_MAR2_HIGH_JUMP: her 昇龍拳, on the ground), from a walk or a run too
+// (MarSetHighJump sets her speeds)
+static s32 MarTryHighJump(void) {
+    if (PLAYER.step == PL_S_CROUCH || PLAYER.step == PL_S_STAND ||
+        PLAYER.step == PL_S_WALK || PLAYER.step == PL_S_RUN ||
+        (PLAYER.step == PL_S_JUMP && PLAYER.velocityY > FIX(1)) ||
+        PLAYER.step == PL_S_FALL) {
+        if (g_Player.unk72) {
+            g_MarComboButtons[1].buttonsCorrect = 0;
+        } else {
+            MarSetHighJump();
+            g_MarComboButtons[1].buttonsCorrect = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Easy commands' presses, every frame (simple_cmd.h)
+static CmdTrack g_MarCmdTrack = CMD_TRACK_INIT;
+// hers (her Circle switches her sub-weapons, no
+// row of it), on the ground: R2 the blade dash the way
+// she faces, L2 the high jump
+static const SimpleCmd g_MarSimpleCmd[] = {
+    {CD_ONE, CW_GROUND, SC_PAD_MAR2_BLADE_DASH, SC_BLADE_DASH},
+    {CD_ONE, CW_GROUND, SC_PAD_MAR2_HIGH_JUMP, SC_HIGH_JUMP},
+};
+static s32 MarSimpleTry(s32 id) {
+    if (id == SC_BLADE_DASH) {
+        return MarTryBladeDash();
+    }
+    return MarTryHighJump();
+}
+
+#else
 static void CheckBladeDashInput(void) {
     s32 pressed;
     s32 up;
@@ -435,6 +497,7 @@ static void CheckHighJumpInput(void) {
         break;
     }
 }
+#endif
 
 static u16 mar_80154574[] = {
     PAL_UNK_812F, PAL_UNK_812F, PAL_MARIA,    PAL_UNK_812F, PAL_UNK_812F,
@@ -557,6 +620,9 @@ void MarMain(void) {
     }
     g_Player.padTapped =
         g_Player.padPressed & (g_Player.padHeld ^ g_Player.padPressed);
+#if defined(MOD_EASY_CMD)
+    SimpleCmdTrack(&g_MarCmdTrack);
+#endif
     if (PLAYER.step != PL_S_DEAD) {
         // Reuse the i variable here even though we aren't iterating
         i = GetTeleportToOtherCastle();
@@ -614,8 +680,14 @@ void MarMain(void) {
         }
     } else {
     check_input_combo:
+#if defined(MOD_EASY_CMD)
+        // Easy commands in place of the game's own commands
+        SimpleCmdCheck(&g_MarCmdTrack, g_MarSimpleCmd, LEN(g_MarSimpleCmd),
+                       MarSimpleTry);
+#else
         CheckBladeDashInput();
         CheckHighJumpInput();
+#endif
     }
     g_Player.prev_step = PLAYER.step;
     g_Player.prev_step_s = PLAYER.step_s;

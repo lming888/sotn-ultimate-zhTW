@@ -69,5 +69,28 @@ static void DrawCutsceneActorName(u16 actorIndex, Entity* self) {
             x += FONT_GAP;
         }
     }
+// SOTN Ultimate zh-TW: the name's Chinese (cutscene_mod_zhtw.h), drawn in the
+// text page below the text's rows (CUTSCENE_UNK4_V_OFFSET's, or row 128's of
+// cutscene_script_box.h). SEL's entry takes its g_Dialogue's primIndex[1].
+// CENP's too (CEN's own sources), in rows of its own
+// (ZHTW_NAME_V_CENP: Maria's PSP body frames take the rows below the text).
+// CEN's as well (MOD_MARIA_BOSS, cen.h): after the Saturn fight her body
+// frames take the same rows (mod_maria_boss.h, y 444-511), so its second
+// script's name goes in CENP's rows too.
+#if defined(ZHTW_NAME_V)
+#if defined(MOD_CENP) || defined(MOD_MARIA_BOSS)
+#define ZHTW_NAME_WHERE (CUTSCENE_UNK4_TPAGE << 8 | ZHTW_NAME_V_CENP)
+#elif defined(CUTSCENE_UNK4_V_OFFSET)
+#define ZHTW_NAME_WHERE                                                        \
+    (CUTSCENE_UNK4_TPAGE << 8 | (CUTSCENE_UNK4_V_OFFSET + ZHTW_NAME_V))
+#else
+#define ZHTW_NAME_WHERE (CUTSCENE_UNK4_TPAGE << 8 | (128 + ZHTW_NAME_V))
+#endif
+#ifdef MOD_ZHTW_SEL_NAME
+    ZhtwSelName(ZHTW_NAME_WHERE);
+#else
+    ZhtwName(primIndex, ZHTW_NAME_WHERE);
+#endif
+#endif
 }
 #endif

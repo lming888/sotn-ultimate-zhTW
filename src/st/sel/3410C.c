@@ -44,7 +44,12 @@ void HandleTitleScreen(void) {
         prim = &g_PrimBuf[D_801BB010];
         for (i = 0; i < 3; i++, prim = prim->next) {
             prim->x0 = i * 0x80 + 0x70;
+#ifdef MOD_ZHTW
+            // zh-TW: PRESS START over the title picture (zh_title_cover.py PRESS_Y)
+            prim->y0 = 0xAC;
+#else
             prim->y0 = 0xA8;
+#endif
             prim->u0 = 0x80;
             prim->v0 = i * 0x10 + 0xB0;
             prim->u1 = 0x80;
@@ -59,7 +64,12 @@ void HandleTitleScreen(void) {
         }
         for (i = 0; i < 4; i++, prim = prim->next) {
             prim->x0 = i * 0x80 + 0xC;
+#ifdef MOD_ZHTW
+            // zh-TW: the Konami line over the title picture (zh_title_cover.py KONAMI_Y)
+            prim->y0 = 0xDD;
+#else
             prim->y0 = 0xD6;
+#endif
             prim->u0 = 0x80;
             prim->v0 = i * 8 + 0x90;
             prim->u1 = 0x80;
@@ -124,14 +134,23 @@ void HandleTitleScreen(void) {
             }
 #endif
             SetPrimGrey(prim, D_801BB014);
+#ifndef MOD_ZHTW
             if (i == 7 || i == 8 || i == 9 || i == 10) {
                 prim->r0 = D_801BB014 * 3 / 4;
                 prim->g0 = D_801BB014 * 7 / 8;
                 prim->b0 = D_801BB014 * 3 / 4;
             }
+#endif
             if (i == 15 || i == 16) {
                 prim->drawMode = DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
             }
+#ifdef MOD_ZHTW
+            // zh-TW: the title picture (zh_title_cover.py) at its own colours, with its own
+            // title: no logo (11-14), no swaying leaves over it (15, 16)
+            if (i >= 11) {
+                prim->drawMode = DRAW_HIDE;
+            }
+#endif
             prim = prim->next;
             i++;
         }
@@ -307,6 +326,11 @@ void HandleTitleScreen(void) {
             if (i == 15 || i == 16) {
                 prim->drawMode = DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
             }
+#ifdef MOD_ZHTW
+            if (i >= 11) {
+                prim->drawMode = DRAW_HIDE;
+            }
+#endif
             prim = prim->next;
             i++;
         }

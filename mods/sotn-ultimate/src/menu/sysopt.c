@@ -86,22 +86,10 @@ __asm__(".text\n"
         ".align 2\n");
 
 #define ROW 6  // the row, after the retail six (16 px apart: y 0x90)
-#define ROWS 4 // the popup's options
-#if defined(MOD_PTBR)
-#define LANG ROWS
-#define POP_ROWS (ROWS + 1)
-#define POP_X 156
-#define POP_Y 108
-#define POP_W 200
-#define POP_H 80
-#else
-#define POP_ROWS ROWS
-#define POP_X 172 // the popup's window (the Sound box's is 172, 112, 57, 32)
-#define POP_Y 124 // (ends at 188: the info bar starts at 193)
-#define POP_W 168 // (the right margin as wide as the left one)
-#define POP_H 64
+#include "sysopt_layout.h"
+#if POP_CREDIT
+static const char* SysOptCredit(void);
 #endif
-#define VALUE_DX 112
 
 static const char g_SysOptName[4][8] = {
     _S("PS1"), _S("Saturn"), _S("PSP"), _S("JP")};
@@ -361,7 +349,7 @@ void ModSysOptSound(MenuContext* ctx) {
     const SysOptRow* row;
     s32 r, locks;
     s32 x = ctx->cursorX + 4;
-    s32 y = ctx->cursorY + 4;
+    s32 y = ctx->cursorY + POP_TEXT_Y(0);
 
     if (ctx->cursorW != POP_W) {
         MenuSoundConfigDraw(ctx);
@@ -373,6 +361,10 @@ void ModSysOptSound(MenuContext* ctx) {
         return;
     }
     locks = SysOptLocks();
+#if POP_CREDIT
+    D_8013784C = 0;
+    MenuDrawStr(SysOptCredit(), x, ctx->cursorY + POP_TEXT_Y(-1), ctx);
+#endif
     for (r = 0, row = g_SysOptRows; r < ROWS; r++, row++, y += 16) {
         D_8013784C = (locks >> r) & 1;
         MenuDrawStr(SYSOPT_LABEL(r), x, y, ctx);
@@ -385,8 +377,8 @@ void ModSysOptSound(MenuContext* ctx) {
         MOD_PTBR_TEXT_PT() ? g_ModPtbrLangLabel : _S("Language"), x, y, ctx);
     MenuDrawStr(g_ModPtbrLangName[MOD_PTBR_BLOB[2] != 0], x + VALUE_DX, y, ctx);
 #endif
-    func_800F5E68(
-        ctx, g_PopRow, ctx->cursorX + 2, ctx->cursorY + 2, POP_W - 4, 12, 4, 1);
+    func_800F5E68(ctx, g_PopRow, ctx->cursorX + 2, ctx->cursorY + POP_BOX_Y(0),
+                  POP_W - 4, 12, 4, 1);
 }
 
 // MENU_STEP_SYSTEM's cursor input: the list's 7 rows; X on "Extra
@@ -412,3 +404,11 @@ void ModSysOptInput(s32* nav, u8 nOptions, u32 type) {
         g_pads[0].repeat = 0;
     }
 }
+
+#if POP_CREDIT
+// zh-TW: the credit row's text; its translation is B10.tsv's row of
+// this literal. Last in the file: the zh-TW extraction numbers sysopt.c's
+// string literals in order (zhtw_extract.py c_literals, the B10 ids), so the
+// ones above keep their numbers
+static const char* SysOptCredit(void) { return _S("Proofreading credit"); }
+#endif

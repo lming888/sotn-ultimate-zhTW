@@ -1181,6 +1181,17 @@ static u_long* D_psp_0915E4E8[] = {
 static char* D_psp_0915E500[] = {"alucard ", "richter ", "maria   "};
 #endif
 
+#if defined(MOD_ZHTW)
+// zh-TW: the Chinese Now Loading in its own red-gold colours, CLUT 0x1DF (the logo's
+// entries 240-255, which its dots never use: mods/sotn-ultimate/tools/
+// zh_game_art.py LOADING_CLUT), so PAL_UNK_19F, which the battle effects share,
+// keeps the retail grey; and the three dots after it, one in each of the last
+// strips, lit one by one (none, 1, 2, 3) every 1 << MOD_ZHTW_LOADING_DOT_LOG2
+// frames
+#define MOD_ZHTW_LOADING_CLUT 0x1DF
+#define MOD_ZHTW_LOADING_DOTS 3
+#define MOD_ZHTW_LOADING_DOT_LOG2 4
+#endif
 void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
     Primitive* prim;
     s32 i;
@@ -1231,7 +1242,11 @@ void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
             prim->u2 = prim->u0;
             prim->u3 = prim->u1;
             prim->tpage = 0x1A;
+#if defined(MOD_ZHTW)
+            prim->clut = MOD_ZHTW_LOADING_CLUT;
+#else
             prim->clut = PAL_UNK_19F;
+#endif
             prim->priority = 0x1FE;
             prim->drawMode = DRAW_TPAGE2 | DRAW_TPAGE | DRAW_TRANSP;
             prim = prim->next;
@@ -1313,6 +1328,15 @@ void AnimateNowLoading(NowLoadingModel* self, s16 x, s16 y, bool isDone) {
         prim->y1 = posY + ey;
         prim->y2 = posY + 0x18 + sy;
         prim->y3 = posY + 0x18 + ey;
+#if defined(MOD_ZHTW)
+        if (i >= NOW_LOADING_PRIM_COUNT - MOD_ZHTW_LOADING_DOTS) {
+            prim->drawMode =
+                (s32)((g_Timer >> MOD_ZHTW_LOADING_DOT_LOG2) & 3) >
+                        i - (NOW_LOADING_PRIM_COUNT - MOD_ZHTW_LOADING_DOTS)
+                    ? DRAW_TPAGE2 | DRAW_TPAGE | DRAW_TRANSP
+                    : DRAW_HIDE;
+        }
+#endif
         self->waveTable[i] += self->speed;
         prim = prim->next;
     }

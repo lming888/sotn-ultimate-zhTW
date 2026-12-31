@@ -77,6 +77,18 @@ DATA_EDITS = json.load(open(EDITS_PATH)) if os.path.exists(EDITS_PATH) else {}
 # mods/sotn-ultimate/tools/psp_script.py: overlay -> [[offset, size]]
 PSP_PATH = "build/us/psp_script/edits.json"
 PSP_EDITS = json.load(open(PSP_PATH)) if os.path.exists(PSP_PATH) else {}
+# the zh-TW translations written in place (message boxes in the data section), from
+# mods/sotn-ultimate/tools/build_zhtw.py --apply: BIN name -> [[offset, size]]; read only in a
+# MOD_ZHTW=1 build (the header build_zhtw.py --header writes), a stale file never widens the check
+ZHTW_PATH = "build/us/zhtw_edits.json"
+ZHTW_HDR = "mods/sotn-ultimate/include/mod_zhtw_build.h"
+ZHTW_ON = os.path.exists(ZHTW_HDR) and re.search(r"^#define MOD_ZHTW[ \t]*$",
+                                                 open(ZHTW_HDR).read(), re.M)
+ZHTW_EDITS = json.load(open(ZHTW_PATH)) if ZHTW_ON and os.path.exists(ZHTW_PATH) else {}
+# the area name banners (and NO1's elevator card) in Chinese written in place, and the graphics
+# entries pointed at a longer one's rodata copy, from zh_stage_name_art.py --apply: the same form
+ZHTW_ART_PATH = "build/us/zh_stage_name_edits.json"
+ZHTW_ART_EDITS = json.load(open(ZHTW_ART_PATH)) if ZHTW_ON and os.path.exists(ZHTW_ART_PATH) else {}
 
 # Overlays whose end (BSS included) must stay below a fixed buffer: the
 # castle map / save buffers at 0x801E0000+ (CASTLE_MAP_PTR), for every stage
@@ -107,7 +119,8 @@ for name, retail_path in STAGES.items():
         m = re.search(r"0x([0-9a-f]+)\s+%s\n" % sym_name, text)
         assert m, (name, sym_name)
         edited.append((int(m[1], 16) - base, int(m[1], 16) - base + size))
-    for off, size in PSP_EDITS.get(name, []):
+    for off, size in (PSP_EDITS.get(name, []) + ZHTW_EDITS.get(name.upper()[2:], []) +
+                      ZHTW_ART_EDITS.get(name.upper()[2:], [])):
         # word-aligned cover of the range (the check walks words)
         edited.append((off & ~3, off + size))
     bad = []

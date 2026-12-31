@@ -1064,7 +1064,17 @@ def glyph_masks(strip):
 
 
 def stage_name_pixels():
-    """the 128x128 4bpp name image, as packed bytes (low nibble first)"""
+    """the 128x128 4bpp name image, as packed bytes (low nibble first); the
+    zh-TW build's (MOD_ZHTW=1) has the name in Chinese (zh_stage_name_art.py)"""
+    packed = stage_name_pixels_en()
+    if os.environ.get("MOD_ZHTW") == "1":
+        import zh_stage_name_art
+        return zh_stage_name_art.zh_mod_pixels("TE1", packed)
+    return packed
+
+
+def stage_name_pixels_en():
+    """the English name image, as packed bytes"""
     strips = {k: name_strip(p) for k, p in STAGE_NAME_SOURCES.items()}
     masks = {k: glyph_masks(s) for k, s in strips.items()}
     new = [[0] * 232 for _ in range(40)]

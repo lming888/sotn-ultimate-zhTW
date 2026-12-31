@@ -36,8 +36,23 @@ enum StageNameDissolveSubsteps {
     STAGE_NAME_SHRINK_BOX = 3,
 };
 
+#ifdef MOD_ZHTW
+#include "../../mods/sotn-ultimate/src/zhtw/stage_name_color_zhtw.h"
+#endif
 #include "stage_name_dissolver.h"
 #include "../../mods/sotn-ultimate/src/ptbr/stage_name_ptbr.h"
+#ifdef MOD_ZHTW
+// a text prim's grey v (0-128) as the banner colour: (v * ZH_SN_R >> 7, ...)
+static void ZhSnTint(Primitive* prim, s32 v) {
+    u8 r = v * ZH_SN_R >> 7;
+    u8 g = v * ZH_SN_G >> 7;
+    u8 b = v * ZH_SN_B >> 7;
+
+    prim->r0 = prim->r1 = prim->r2 = prim->r3 = r;
+    prim->g0 = prim->g1 = prim->g2 = prim->g3 = g;
+    prim->b0 = prim->b1 = prim->b2 = prim->b3 = b;
+}
+#endif
 
 extern EInit g_EInitInteractable;
 
@@ -288,21 +303,33 @@ void EntityStageNamePopup(Entity* self) {
             for (i = 0; i < 2; i++) {
                 prim->drawMode =
                     DRAW_TPAGE2 | DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
+#ifdef MOD_ZHTW
+                ZhSnTint(prim, self->ext.stpopup.textFillBrightness);
+#else
                 PGREY(prim, 0) = PGREY(prim, 1) = PGREY(prim, 2) =
                     PGREY(prim, 3) = self->ext.stpopup.textFillBrightness;
+#endif
                 prim = prim->next;
             }
             for (i = 0; i < 2; i++) {
                 prim->drawMode = DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
+#ifdef MOD_ZHTW
+                ZhSnTint(prim, self->ext.stpopup.textFillBrightness);
+#else
                 PGREY(prim, 0) = PGREY(prim, 1) = PGREY(prim, 2) =
                     PGREY(prim, 3) = self->ext.stpopup.textFillBrightness;
+#endif
                 prim = prim->next;
             }
             break;
         case STAGE_NAME_RENDER_COMPLETE:
             prim = self->ext.stpopup.firstOutlinePrim;
             prim->drawMode = DRAW_HIDE;
+#ifdef MOD_ZHTW
+            self->ext.stpopup.timer = 64 + ZH_SN_HOLD;
+#else
             self->ext.stpopup.timer = 64;
+#endif
             self->step = STAGE_NAME_WAIT;
             self->step_s = 0;
             g_CastleFlags[STAGE_FLAG] = true;
@@ -324,8 +351,12 @@ void EntityStageNamePopup(Entity* self) {
             // Fades the second pair of prims before setting up dissolve prims
             for (i = 0; i < 2; i++) {
                 prim->drawMode = DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
+#ifdef MOD_ZHTW
+                ZhSnTint(prim, self->ext.stpopup.textFillBrightness);
+#else
                 PGREY(prim, 0) = PGREY(prim, 1) = PGREY(prim, 2) =
                     PGREY(prim, 3) = self->ext.stpopup.textFillBrightness;
+#endif
                 prim = prim->next;
             }
             self->ext.stpopup.textFillBrightness -= 4;
@@ -365,9 +396,15 @@ void EntityStageNamePopup(Entity* self) {
 #else
             // Left side, upper half
             for (i = 0; i < (SN_ROWS >> 1); i++) {
+#ifdef MOD_ZHTW
+                prim->r0 = ZH_SN_R;
+                prim->g0 = ZH_SN_G;
+                prim->b0 = ZH_SN_B;
+#else
                 prim->r0 = 128;
                 prim->g0 = 128;
                 prim->b0 = 128;
+#endif
                 drawMode = DRAW_TPAGE2 | DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
                 LOW(prim->r1) = LOW(prim->r0);
                 LOW(prim->r2) = LOW(prim->r0);
@@ -380,9 +417,15 @@ void EntityStageNamePopup(Entity* self) {
             }
             // Left side, lower half
             for (i = 0; i < SN_ROWS - (SN_ROWS >> 1); i++) {
+#ifdef MOD_ZHTW
+                prim->r0 = ZH_SN_R;
+                prim->g0 = ZH_SN_G;
+                prim->b0 = ZH_SN_B;
+#else
                 prim->r0 = 128;
                 prim->g0 = 128;
                 prim->b0 = 128;
+#endif
                 LOW(prim->r1) = LOW(prim->r0);
                 LOW(prim->r2) = LOW(prim->r0);
                 LOW(prim->r3) = LOW(prim->r0);
@@ -395,9 +438,15 @@ void EntityStageNamePopup(Entity* self) {
             }
             // Right side, upper half
             for (i = 0; i < (SN_ROWS >> 1); i++) {
+#ifdef MOD_ZHTW
+                prim->r0 = ZH_SN_R;
+                prim->g0 = ZH_SN_G;
+                prim->b0 = ZH_SN_B;
+#else
                 prim->r0 = 128;
                 prim->g0 = 128;
                 prim->b0 = 128;
+#endif
                 drawMode = DRAW_TPAGE2 | DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
                 LOW(prim->r1) = LOW(prim->r0);
                 LOW(prim->r2) = LOW(prim->r0);
@@ -410,9 +459,15 @@ void EntityStageNamePopup(Entity* self) {
             }
             // Right side, lower half
             for (i = 0; i < SN_ROWS - (SN_ROWS >> 1); i++) {
+#ifdef MOD_ZHTW
+                prim->r0 = ZH_SN_R;
+                prim->g0 = ZH_SN_G;
+                prim->b0 = ZH_SN_B;
+#else
                 prim->r0 = 128;
                 prim->g0 = 128;
                 prim->b0 = 128;
+#endif
                 LOW(prim->r1) = LOW(prim->r0);
                 LOW(prim->r2) = LOW(prim->r0);
                 LOW(prim->r3) = LOW(prim->r0);

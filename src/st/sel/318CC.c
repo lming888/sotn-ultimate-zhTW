@@ -473,10 +473,48 @@ void func_801B2A9C(s32 img, s32 x, s32 y, s32 tge) {
         x, y, 8, 8, (img & 0xF) * 8, (img & 0xF0) / 2, 0x196, 0x1E, tge, 0x80);
 }
 
+#if defined(MOD_ZHTW)
+// zh-TW SEL's 8x8 text paths (DrawImages8x8 below; the
+// Player Select's ModCharselText, ModCharselTextRGB and ModCharselLen,
+// mods/sotn-ultimate/src/menu/2C048_mod_player_select.h) draw a Chinese
+// character as its 12x12 glyph from the heap block's glyph cache. A code is
+// a lead byte (0x85 up, MOD_ZHTW_LEADS of them) and a trail byte that is not
+// FF (no written 8x8 row keeps a cell in that range of its original:
+// build_zhtw.py rule one).
+// ZhtwSelCell(s): 0 when s is not at a code; else its cell's v << 8 | u in
+// page 0x1C from the block's ZhtwShopCell (MOD_ZHTW_SHOP_CELL: a cell used
+// this frame is not given away this frame; v and u are 128 or more and u is
+// even: bit 0 is set here, u & 0xFE is u), or 1 when it has no glyph (a
+// full-width space). Each caller adds its sprites to g_CurrentBuffer
+// every frame it shows them: a sprite lives one frame, so none is left
+// pointing at a cell the cache gave to another character since.
+u32 ZhtwSelCell(const u8* s) {
+    if ((u8)(*s - 0x85) < MOD_ZHTW_LEADS && s[1] != 0xFF) {
+        return ((u32 (*)(const u8*))MOD_ZHTW_SHOP_CELL)(s) | 1;
+    }
+    return 0;
+}
+#endif
+
 void DrawImages8x8(u8* imgs, s32 x, s32 y, s32 tge) {
+#if defined(MOD_ZHTW)
+    u32 uv;
+#endif
     while (true) {
         if (*imgs == 0xFF)
             break;
+#if defined(MOD_ZHTW)
+        // a code: its glyph 2 dots above the 8x8 line, 12 dots on
+        if ((uv = ZhtwSelCell(imgs))) {
+            if (uv > 1) {
+                func_801B27A8(x, y - 2, 12, 12, uv & 0xFE, uv >> 8, 0x196,
+                              0x1C, tge, 0x80);
+            }
+            x += 12;
+            imgs += 2;
+            continue;
+        }
+#endif
         func_801B2A9C(*imgs, x, y, tge);
         x += 8;
         imgs++;

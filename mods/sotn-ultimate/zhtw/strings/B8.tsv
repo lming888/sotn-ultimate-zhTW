@@ -1,0 +1,112 @@
+# B8 圖書館（LIB）商店選單、敵人圖鑑欄位、音樂測試曲名譯文；ATT／DEF／LV／HP／Exp／元素縮寫、$EF 照抄；「（副武器）」縮成「(副)」（8×8 原位放不下）
+B8.lib.e_shop_0149	{03}購買道具
+B8.lib.e_shop_0150	{03}戰術
+B8.lib.e_shop_0151	{01}  怪物圖鑑
+B8.lib.e_shop_0152	{01}  夜曲賞析
+B8.lib.e_shop_0153	{06}離開
+B8.lib.e_shop_0154	{03}出售寶石
+B8.lib.e_shop_0164	攻
+B8.lib.e_shop_0165	防
+B8.lib.e_shop_0166	數量
+B8.lib.e_shop_0167	已裝備
+B8.lib.e_shop_0168	未裝備
+B8.lib.e_shop_0177	惡魔城地圖
+B8.lib.e_shop_0178	魔法卷軸1
+B8.lib.e_shop_0179	魔法卷軸2
+B8.lib.e_shop_0180	魔法卷軸3
+B8.lib.e_shop_0181	魔法卷軸4
+B8.lib.e_shop_0182	魔法卷軸5
+B8.lib.e_shop_0189	德古拉
+B8.lib.e_shop_0190	奧洛克
+B8.lib.e_shop_0191	闇影分身LV10
+B8.lib.e_shop_0192	屍骸軍團
+B8.lib.e_shop_0193	米諾陶洛斯&魔人狼
+B8.lib.e_shop_0194	斯庫拉
+B8.lib.e_shop_0195	貝利康&蓋邦
+B8.lib.e_shop_0196	黃金奇美拉
+B8.lib.e_shop_0197	魔王別西卜
+B8.lib.e_shop_0198	魅魔薩庫芭
+B8.lib.e_shop_0199	大鴉天狗
+B8.lib.e_shop_0200	崔佛&古蘭特&賽法
+B8.lib.e_shop_0201	極死神
+B8.lib.e_shop_0202	地獄三頭犬
+B8.lib.e_shop_0203	里希特・貝爾蒙特
+B8.lib.e_shop_0204	美杜莎
+B8.lib.e_shop_0205	科學怪人
+B8.lib.e_shop_0206	下級惡魔
+B8.lib.e_shop_0207	闇影分身LV40
+B8.lib.e_shop_0208	木乃伊二世
+B8.lib.e_shop_0209	闇翼魔界巨蝠
+B8.lib.e_shop_0210	迦拉大魔神
+B8.lib.e_shop_0216	沙夫特
+B8.lib.e_shop_0220	無
+B8.lib.e_shop_0221	大愛心
+B8.lib.e_shop_0232	愛心容器
+B8.lib.e_shop_0233	肉
+B8.lib.e_shop_0234	小刀(副)
+B8.lib.e_shop_0235	斧頭
+B8.lib.e_shop_0236	十字(副)
+B8.lib.e_shop_0237	聖水(副)
+B8.lib.e_shop_0238	時鐘(副)
+B8.lib.e_shop_0239	聖經(副)
+B8.lib.e_shop_0240	彈跳石(副)
+B8.lib.e_shop_0241	聖灰(副)
+B8.lib.e_shop_0242	閃電(副)
+B8.lib.e_shop_0244	HOL
+B8.lib.e_shop_0245	DRK
+B8.lib.e_shop_0246	FIR
+B8.lib.e_shop_0247	THU
+B8.lib.e_shop_0248	ICE
+B8.lib.e_shop_0249	H2O
+B8.lib.e_shop_0250	STN
+B8.lib.e_shop_0251	PSN
+B8.lib.e_shop_0252	CUR
+B8.lib.e_shop_0253	CUT
+B8.lib.e_shop_0254	HIT
+B8.lib.e_shop_0255	LV
+B8.lib.e_shop_0257	$EF
+B8.lib.e_shop_0258	經驗
+B8.lib.e_shop_0259	掉落物
+B8.lib.e_shop_0260	編號
+B8.lib.e_shop_0262	抵抗
+B8.lib.e_shop_0263	免疫
+B8.lib.e_shop_0264	弱點
+B8.lib.e_shop_0265	吸收
+B8.lib.e_shop_0268	Metamorphosis 1
+B8.lib.e_shop_0269	Prologue
+B8.lib.e_shop_0270	Dance of Illusions
+B8.lib.e_shop_0271	Moonlight Nocturne
+B8.lib.e_shop_0272	Prayer
+B8.lib.e_shop_0273	Dracula's Castle
+B8.lib.e_shop_0274	Dance of Gold
+B8.lib.e_shop_0275	Marble Gallery
+B8.lib.e_shop_0276	Tower of Mist
+B8.lib.e_shop_0277	Wood Carving Partita
+B8.lib.e_shop_0278	Door of Holy Spirits
+B8.lib.e_shop_0279	Festival of Servants
+B8.lib.e_shop_0280	Land of Benediction
+B8.lib.e_shop_0281	Requiem for the Gods
+B8.lib.e_shop_0282	Crystal Teardrop
+B8.lib.e_shop_0283	Abandoned Pit
+B8.lib.e_shop_0284	Rainbow Cemetery
+B8.lib.e_shop_0285	Silence
+B8.lib.e_shop_0286	Lost Painting
+B8.lib.e_shop_0287	Dance of Pales
+B8.lib.e_shop_0288	Curse Zone
+B8.lib.e_shop_0289	Enchanted Banquet
+B8.lib.e_shop_0290	Wandering Ghosts
+B8.lib.e_shop_0291	The Tragic Prince
+B8.lib.e_shop_0292	Door to the Abyss
+B8.lib.e_shop_0293	Heavenly Doorway
+B8.lib.e_shop_0294	Death Ballad
+B8.lib.e_shop_0295	Blood Relations
+B8.lib.e_shop_0296	Metamorphosis 2
+B8.lib.e_shop_0297	Finale Toccata
+B8.lib.e_shop_0298	Black Banquet
+B8.lib.e_shop_0299	Metamorphosis 3
+B8.lib.e_shop_0169	可賣數
+B8.lib.e_shop_0176	破封魔石
+B8.lib.e_shop_0217	德古拉大人
+B8.lib.e_shop_0243	生命提升藥水
+B8.lib.e_shop_0256	HP
+B8.lib.e_shop_0300	I am the wind

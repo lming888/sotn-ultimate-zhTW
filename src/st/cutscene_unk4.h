@@ -30,7 +30,13 @@ static
     prim->y0 = g_Dialogue.nextLineY;
     prim->u0 = 0;
 #ifndef VERSION_HD
+// SOTN Ultimate zh-TW: the Chinese layout's lines start at the name's x
+// (cutscene_mod_zhtw.h)
+#ifdef ZHTW_LINE_X
+    prim->x0 = ZHTW_LINE_X;
+#else
     prim->x0 = g_Dialogue.startX + 4;
+#endif
 #endif
     prim->v0 = g_Dialogue.nextCharY * CUTSCENE_UNK4_V + CUTSCENE_UNK4_V_OFFSET;
     prim->u1 = 0xC0;

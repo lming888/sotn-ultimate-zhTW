@@ -1,0 +1,181 @@
+# B10 Ultimate 設定選單、角色指令選單、音樂測試選單譯文；PS1／PSP／Saturn 與 {E0} 這類箭頭字碼照抄
+B10.dra.menu_mod_equip_rows_0000	持物
+B10.sysopt.sysopt_0002	PS1
+B10.charmenu.sysopt_0002	PS1
+B10.sel.sysopt_0002	PS1
+B10.sysopt.sysopt_0003	Saturn
+B10.charmenu.sysopt_0003	Saturn
+B10.sel.sysopt_0003	Saturn
+B10.sysopt.sysopt_0004	PSP
+B10.charmenu.sysopt_0004	PSP
+B10.sel.sysopt_0004	PSP
+B10.sysopt.sysopt_0005	JP
+B10.charmenu.sysopt_0005	JP
+B10.sysopt.sysopt_0006	頭目里希特
+B10.sel.sysopt_0006	頭目里希特
+B10.sysopt.sysopt_0007	頭目瑪莉亞
+B10.sel.sysopt_0007	頭目瑪莉亞
+B10.sysopt.sysopt_0008	數值平衡
+B10.charmenu.sysopt_0008	數值平衡
+B10.sel.sysopt_0008	數值平衡
+B10.charmenu.sysopt_0009	配音
+B10.sel.sysopt_0009	配音
+B10.charmenu.sysopt_0010	額外設定
+B10.sysopt.sysopt_0013	校對：夏祤天
+B10.charmenu.sysopt_0013	校對：夏祤天
+B10.charmenu.charmenu_0002	里希特
+B10.charmenu.charmenu_0003	瑪莉亞
+B10.charmenu.charmenu_0004	奧義
+B10.charmenu.charmenu_0006	跳躍
+B10.charmenu.charmenu_0007	道具必殺技
+B10.charmenu.charmenu_0008	必殺技
+B10.charmenu.charmenu_0009	右瞬閃
+B10.charmenu.charmenu_0010	左瞬閃
+B10.charmenu.charmenu_0011	射擊
+B10.charmenu.charmenu_0012	踢擊
+B10.charmenu.charmenu_0013	瞬影閃
+B10.charmenu.charmenu_0014	為每個按鍵指派功能。
+B10.charmenu.charmenu_0020	角色語音
+B10.charmenu.charmenu_0021	服裝
+B10.sel.charmenu_0021	服裝
+B10.charmenu.charmenu_0022	版本
+B10.sel.charmenu_0022	版本
+B10.charmenu.charmenu_0025	經典
+B10.sel.charmenu_0025	經典
+B10.charmenu.charmenu_0026	終極
+B10.charmenu.charmenu_0032	(滑行)
+B10.charmenu.charmenu_0033	(按住)
+B10.charmenu.charmenu_0034	(奔跑)
+B10.charmenu.charmenu_0035	襲爪雷斬
+B10.charmenu.charmenu_0036	衝天
+B10.charmenu.charmenu_0037	滑行
+B10.charmenu.charmenu_0038	空破彈
+B10.charmenu.charmenu_0039	拔地直衝雲霄
+B10.charmenu.charmenu_0040	貼地滑行
+B10.charmenu.charmenu_0041	以副武器發動道具必殺技
+B10.charmenu.charmenu_0044	迅雷般躍起施展空襲
+B10.charmenu.charmenu_0045	四靈現身滅敵
+B10.charmenu.charmenu_0046	戰技
+B10.charmenu.charmenu_0047	高速突進連斬
+B10.charmenu.charmenu_0048	滑行中騰空飛踢破敵
+B10.charmenu.charmenu_0049	熾炎鞭
+B10.charmenu.charmenu_0050	長鞭燃起烈焰 威力倍增
+B10.charmenu.charmenu_0051	飛刀千刃陣
+B10.charmenu.charmenu_0052	朝前方連續射出無數飛刀
+B10.charmenu.charmenu_0054	戰斧迴旋斬
+B10.charmenu.charmenu_0055	召喚多把巨斧環繞橫掃
+B10.charmenu.charmenu_0056	聖水狂瀾雨
+B10.charmenu.charmenu_0057	降下全畫面聖水暴雨淨化
+B10.charmenu.charmenu_0058	十字聖光柱
+B10.charmenu.charmenu_0059	升起巨大十字架釋放聖光
+B10.charmenu.charmenu_0060	聖經天啟光
+B10.charmenu.charmenu_0061	聖經環繞周身並射出光束
+B10.charmenu.charmenu_0062	時鐘永恆結
+B10.charmenu.charmenu_0063	展開結界凍結全場敵人
+B10.charmenu.charmenu_0064	魔石亂舞陣
+B10.charmenu.charmenu_0065	發射大量魔石在牆間反彈
+B10.charmenu.charmenu_0066	聖灰業火陣
+B10.charmenu.charmenu_0067	撒出聖灰引發大範圍烈焰
+B10.charmenu.charmenu_0068	雷電交織網
+B10.charmenu.charmenu_0069	召喚多道閃電交織電擊敵人
+B10.charmenu.charmenu_0070	右瞬閃
+B10.charmenu.charmenu_0071	向右突進
+B10.charmenu.charmenu_0072	左瞬閃
+B10.charmenu.charmenu_0073	向左突進
+B10.charmenu.charmenu_0074	流光旋衝
+B10.charmenu.charmenu_0075	旋轉身軀化光突進
+B10.charmenu.charmenu_0076	昇龍拳
+B10.charmenu.charmenu_0077	燕返
+B10.charmenu.charmenu_0078	貼近地面高速滑行
+B10.charmenu.charmenu_0079	四象千裂破
+B10.charmenu.charmenu_0080	喚出四聖獸聯手轟炸全場
+B10.charmenu.charmenu_0082	白虎獅子吼
+B10.charmenu.charmenu_0083	喚出白虎向前猛烈撲殺
+B10.charmenu.charmenu_0084	玄武次元壁
+B10.charmenu.charmenu_0085	喚出玄武張開無敵結界
+B10.charmenu.charmenu_0086	青龍秋沙雨
+B10.charmenu.charmenu_0087	喚出青龍降下雷電轟全場
+B10.charmenu.charmenu_0088	聖偶殺劇舞
+B10.charmenu.charmenu_0089	藉人偶之力詠唱回復體力
+B10.charmenu.charmenu_0091	雷韌拳
+B10.charmenu.charmenu_0092	掌心凝氣波
+B10.charmenu.charmenu_0095	玄龜護體
+B10.charmenu.charmenu_0096	玄武現身護主
+B10.charmenu.charmenu_0099	猛虎突襲
+B10.charmenu.charmenu_0100	白虎狂奔撲殺
+B10.charmenu.charmenu_0103	喚龍騰空
+B10.charmenu.charmenu_0104	青龍直衝雲霄
+B10.charmenu.charmenu_0107	喚鳳翔擊
+B10.charmenu.charmenu_0108	朱雀振翅焚敵
+B10.charmenu.charmenu_0111	四象神光擊
+B10.charmenu.charmenu_0113	聚能靈彈
+B10.charmenu.charmenu_0114	蓄力發射大型靈球
+B10.charmenu.charmenu_0115	昇龍拳
+B10.charmenu.charmenu_0117	天翔蹴
+B10.charmenu.charmenu_0118	二段跳後自空中俯衝踢
+B10.charmenu.charmenu_0119	神速蹴
+B10.charmenu.charmenu_0120	疾跑中飛踢
+B10.charmenu.charmenu_0121	瞬影閃
+B10.charmenu.charmenu_0122	疾後撤
+B10.charmenu.charmenu_0125	襲爪雷斬
+B10.charmenu.charmenu_0126	衝天
+B10.charmenu.charmenu_0127	熾炎鞭
+B10.charmenu.charmenu_0128	切換副武器
+B10.charmenu.charmenu_0129	流光旋衝
+B10.charmenu.charmenu_0130	昇龍拳
+B10.charmenu.charmenu_0131	雷韌拳
+B10.charmenu.charmenu_0132	復位預設鍵
+B10.sel.2C048_mod_player_select_0012	選擇角色
+B10.sel.2C048_mod_player_select_0025	Metamorphosis
+B10.sel.2C048_mod_player_select_0026	Prologue
+B10.sel.2C048_mod_player_select_0027	Dance of Illusions
+B10.sel.2C048_mod_player_select_0028	Moonlight Nocturne
+B10.sel.2C048_mod_player_select_0029	Prayer
+B10.sel.2C048_mod_player_select_0030	Dracula's Castle
+B10.sel.2C048_mod_player_select_0031	Dance of Gold
+B10.sel.2C048_mod_player_select_0032	Marble Gallery
+B10.sel.2C048_mod_player_select_0033	Tower of Mist
+B10.sel.2C048_mod_player_select_0034	Nocturne
+B10.sel.2C048_mod_player_select_0035	Nocturne (JP)
+B10.sel.2C048_mod_player_select_0036	Wood Carving Partita
+B10.sel.2C048_mod_player_select_0037	Door of Holy Spirits
+B10.sel.2C048_mod_player_select_0038	Festival of Servants
+B10.sel.2C048_mod_player_select_0039	Land of Benediction
+B10.sel.2C048_mod_player_select_0040	Requiem for the Gods
+B10.sel.2C048_mod_player_select_0041	Crystal Teardrops
+B10.sel.2C048_mod_player_select_0042	Abandoned Pit
+B10.sel.2C048_mod_player_select_0043	Rainbow Cemetery
+B10.sel.2C048_mod_player_select_0044	Silence
+B10.sel.2C048_mod_player_select_0045	Lost Painting
+B10.sel.2C048_mod_player_select_0046	Dance of Pales
+B10.sel.2C048_mod_player_select_0047	Curse Zone
+B10.sel.2C048_mod_player_select_0048	Enchanted Banquet
+B10.sel.2C048_mod_player_select_0049	Wandering Ghosts
+B10.sel.2C048_mod_player_select_0050	The Tragic Prince
+B10.sel.2C048_mod_player_select_0051	The Door to the Abyss
+B10.sel.2C048_mod_player_select_0052	Heavenly Doorway
+B10.sel.2C048_mod_player_select_0053	Death Ballad
+B10.sel.2C048_mod_player_select_0054	Blood Relations
+B10.sel.2C048_mod_player_select_0055	Metamorphosis II
+B10.sel.2C048_mod_player_select_0056	Final Toccata
+B10.sel.2C048_mod_player_select_0057	Black Banquet
+B10.sel.2C048_mod_player_select_0058	Metamorphosis III
+B10.sel.2C048_mod_player_select_0059	The Old Librarian
+B10.sel.2C048_mod_player_select_0060	Chaconne C Moll
+B10.sel.2C048_mod_player_select_0061	Vampire Killer Remix 1
+B10.sel.2C048_mod_player_select_0062	Vampire Killer Remix 2
+B10.sel.2C048_mod_player_select_0063	Beginning Remix 1
+B10.sel.2C048_mod_player_select_0064	Beginning Remix 2
+B10.sel.2C048_mod_player_select_0065	Bloody Tears Remix 1
+B10.sel.2C048_mod_player_select_0066	Bloody Tears Remix 2
+B10.sel.2C048_mod_player_select_0067	Guardian
+B10.sel.2C048_mod_player_select_0068	I Am the Wind
+B10.sel.2C048_mod_player_select_0069	播放中
+B10.sel.2C048_mod_player_select_0070	播放／停止
+B10.sel.2C048_mod_player_select_0071	返回
+B10.sel.2C048_mod_player_select_0072	夜曲賞析
+B10.sel.sysopt_0005	JP
+B10.sysopt.sysopt_0009	配音
+B10.sysopt.sysopt_0010	額外設定
+B10.charmenu.charmenu_0005	攻擊
+B10.sel.charmenu_0026	終極

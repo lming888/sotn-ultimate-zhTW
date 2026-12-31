@@ -3,6 +3,7 @@
 #include "dra_bss.h"
 #include "sfx.h"
 
+
 // Forward declaration. EntityAlucard needs to not know these args are s16.
 // But 80113D7C (in this file, but before PlayerStepKill) needs to know
 // the proper s16 args. So we put it to the top of this file.
@@ -2515,6 +2516,7 @@ extern s32 g_WingSmashButtonTimer;
 extern s32 g_WingSmashTimer;
 extern s32 g_BatScreechDone;
 
+#if !defined(MOD_EASY_CMD)
 s32 CheckWingSmashInput(void) {
     u32 directionsPressed;
 
@@ -2626,6 +2628,7 @@ s32 CheckWingSmashInput(void) {
     }
     return false;
 }
+#endif
 
 void ControlBatForm(void) {
     Entity* newEntity;
@@ -2655,8 +2658,17 @@ void ControlBatForm(void) {
     // Just to make the curly brackets match at the end of this block
     if (1) {
 #endif
+#if defined(MOD_EASY_CMD)
+        // Easy commands (704D0.c): X alone in flight (step_s 1 / 2;
+        // in the smash a press spends nothing; too little MP, X held is the
+        // hover as ever), in place of the seven directions with X held
+        if ((g_Player.padTapped & PAD_CROSS) &&
+            (PLAYER.step_s == 1 || PLAYER.step_s == 2) &&
+            CastSpell(SPELL_WING_SMASH)) {
+#else
         if (CheckWingSmashInput() && (!pressingCross) && (PLAYER.step_s) &&
             CastSpell(SPELL_WING_SMASH)) {
+#endif
             LearnSpell(SPELL_WING_SMASH);
             SetPlayerAnim(0xC6);
 #if defined(MOD_SATURN)

@@ -28,6 +28,11 @@ sel = re.findall(r"#define MOD_MENU_STR \(\(u8\*\)(0x[0-9A-F]+)\)",
 bad = []
 if sym.get("g_MenuStr") not in [int(a, 16) for a in sel]:
     bad.append("SEL MOD_MENU_STR %s, DRA g_MenuStr 0x%X" % (" / ".join(sel), sym.get("g_MenuStr", 0)))
+# zh-TW: SEL points D_800A2D68's ATT / DEF (menu.c's static table, gen_menu_text.FIXED_ZHTW table 5)
+att_def = re.findall(r"#define MOD_ATT_DEF_STR \(\(u8\*\)(0x[0-9A-F]+)\)",
+                     read_src("src/st/sel/2C048.c"))
+if sym.get("D_800A2D68") not in [int(a, 16) for a in att_def]:
+    bad.append("SEL MOD_ATT_DEF_STR %s, DRA D_800A2D68 0x%X" % (" / ".join(att_def), sym.get("D_800A2D68", 0)))
 tables = [sym["g_EquipDefs"], sym["g_AccessoryDefs"], sym["g_EnemyDefs"], sym["g_RelicDefs"], sym["g_MenuStr"]]
 n = 0
 for kind in ("fixed", "dub"):

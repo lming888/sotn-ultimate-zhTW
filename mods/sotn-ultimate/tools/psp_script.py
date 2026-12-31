@@ -61,6 +61,9 @@ NEXT_DIALOG that would clear it early) and the typing is slowed where it
 would end far ahead of the voice. CEN's Saturn fight copy also keeps the
 cut NO_PSP line (the JP dub has a voice for it: the Saturn's take of
 0x3C4) with its PS1 text.
+
+zh-TW (MOD_ZHTW=1): the JP copies take the Chinese of zhtw/strings/JP.tsv (ZH),
+and the PSP copies that of zhtw/strings/PSP.tsv (ZH_PSP).
 """
 import argparse
 import json
@@ -79,13 +82,43 @@ JP_OUT = os.path.join(WORK, "jp_out.json")
 KEEP_JSON = os.path.join(WORK, "keep_ps1.json")
 EDITS = os.path.join(WORK, "edits.json")  # check_stage_data.py allows these
 DUB_JSON = os.path.join(ROOT, "build/us/psp_dub/dub.json")
+# the zh-TW build (build_zhtw.py --apply, MOD_ZHTW=1) writes the US dub's dialogue over the retail
+# script in place and names every range it wrote here (zhtw_extract.ZHTW_APPLIED): the checks that
+# an overlay still holds the retail script read it with those ranges put back (zhtw_unwritten)
+ZHTW_APPLIED = os.path.join(ROOT, "build/zhtw_extract/zhtw_applied.json")
+# copies made from a BIN after zh-TW wrote it (build_selric2.py: the final SEL.BIN): its ranges
+ZHTW_COPIED_FROM = {"build/us/SELRIC2.BIN": "build/us/SEL.BIN"}
 MAX_COLS = 21
+
+
+def zhtw_unwritten(binrel, b):
+    """b, the bytes of binrel ("build/us/X.BIN"), with every range the zh-TW build wrote that still
+    holds one of its written versions put back to the original (zhtw_extract.undo_applied's rule;
+    that module imports this one). No state file, or nothing written in binrel: b as it is."""
+    if not os.path.exists(ZHTW_APPLIED):
+        return bytes(b)
+    with open(ZHTW_APPLIED) as f:
+        ranges = json.load(f).get(ZHTW_COPIED_FROM.get(binrel, binrel), {})
+    out = bytearray(b)
+    for off, (old, written) in ranges.items():
+        off, old = int(off), bytes.fromhex(old)
+        cur = bytes(out[off:off + len(old)])
+        if cur != old and any(cur == bytes.fromhex(w) for w in written):
+            out[off:off + len(old)] = old
+    return bytes(out)
 # overlay -> (columns, lines per box) where the box differs (see above)
 BOX_LIMITS = {"no4": (22, 3)}
 
 
-def box_limits(ovl):
-    return BOX_LIMITS.get(ovl, (MAX_COLS, None))
+def box_limits(ovl, zh=False):
+    """(columns, lines per box or None) of ovl's box. zh: the zh-TW build's (MOD_ZHTW=1) Chinese
+    layout, whose lines start at x 56 in every box (NO4's too): zhtw_glyphs.ZH_COLS columns (a
+    Chinese character 1.5, ZH_NARROW's 1); the English's wrap keeps MAX_COLS either way"""
+    cols, lines = BOX_LIMITS.get(ovl, (MAX_COLS, None))
+    if zh:
+        import zhtw_glyphs as G
+        cols = G.ZH_COLS
+    return cols, lines
 
 
 BASE = 0x80180000  # stage / boss overlays load here; BIN offset = addr - BASE
@@ -232,6 +265,177 @@ RT_OVERRIDE = {0x38B: 0x38A, 0x3D4: 0x3D4, 0x3D6: 0x3D2}
 # endings' longer text was 68 bytes over at level 0, 2026-11-16)
 RT_LEVEL = {"sel": 1}
 PTBR_JP_OUT = {"sel", "no4"}
+# the zh-TW build (MOD_ZHTW=1): the JP copies take the Chinese text of mods/sotn-ultimate/zhtw/strings/
+# JP.tsv (zhtw_glyphs.JP_FILE) where it has the line (the retranslation's, or a line that falls back to
+# the PSP / PS1 English), in the codes zhtw_glyphs.zhtw_codebook gives (the ones build_zhtw.py writes
+# and draws); its {01} are the lines, as they are (no wrap()). Any other build: nothing of this is read.
+ZHTW_STRINGS = "mods/sotn-ultimate/zhtw/strings"
+ZH = {}             # (overlay, Japanese disc voice id) -> zh_lines' lines; empty unless MOD_ZHTW=1
+ZH_USED = set()       # the ZH keys a JP copy took
+ZH_NARROW = frozenset()   # the codebook's narrow punctuation codes (zhtw_glyphs.narrow_codes), set by zh_lines
+ZH_CODES = {}         # the codebook ({character: code}), set by zh_lines (zh_silent reads it)
+# MOD_ZHTW=1: the PSP copies take the Chinese of zhtw/strings/PSP.tsv (zhtw_glyphs.PSP_FILE) the same
+# way, keyed by the PSP line: (overlay, PSP voice id: the PS1 slot's TEXT_OVERRIDE, else slot - 2; APPEND's PSP
+# id), in a table of its own (a JP.tsv line and a PSP.tsv line of the same overlay and number never mix). Every
+# voiced line of a PSP copy needs one: the plan exits naming the missing ones (ZH_PSP_FALLBACK, the PSP English
+# kept instead, is for test fixtures only). A line with no PSP English leaves its script PS1 only, as before,
+# whatever PSP.tsv has. The PSP copies' silent boxes go full-width as the JP copies' do (zh_silent). The JP
+# copies stay what they were: whether a script needs one is still decided against its English PSP copy.
+ZH_PSP = {}           # (overlay, PSP voice id) -> zh_tables' lines of PSP.tsv; empty unless MOD_ZHTW=1
+ZH_PSP_USED = set()   # the ZH_PSP keys a PSP copy took
+ZH_PSP_MISSING = set()    # the PSP copies' voiced lines (keys) PSP.tsv has no line for
+ZH_PSP_FALLBACK = False
+# MOD_ZHTW=1: the retail scripts' boxes with no voice (no PLAY_SOUND, so no JP.tsv line) hold half-width
+# dots or "!!" in the JP copy; each becomes the full-width text the US dub's (B1.tsv) silent boxes have:
+# three dots one "…" (the 10-dot box too: B1.bo6.8019A2FB_002), "!!" one "！" (B1.dre.cutscene_script_psx's box writes the one,
+# the same 2 bytes as "!!"). The time a box takes is the original's: the text is padded with spaces (0x20, one tick each,
+# as B1's pad_dialogue does) to the original's bytes (a byte takes one tick of the speed in effect)
+SILENT_ZH = {".........": "………", "..........": "………", "...": "…", "......": "……", "!!": "！"}
+
+
+def zh_on():
+    return os.environ.get("MOD_ZHTW") == "1"
+
+
+def zh_lines():
+    """MOD_ZHTW=1: (overlay, Japanese disc voice id) -> the sentence's lines, each [(the character's
+    code as a latin-1 str of its two bytes, [])] (a space: " "), the shape wrap() gives. Exits naming
+    the id on: a bad JP.tsv, an overlay not in OVERLAYS, more lines than a box that cannot scroll takes
+    (BOX_LIMITS; any other box scrolls, as the English does), a line wider than its columns
+    (box_limits(zh=True); a Chinese character 1.5, the narrow punctuation 1, zhtw_glyphs.cjk_cols), a
+    half-width character, a character over the codebook's capacity. Sets ZH_NARROW (check_widths reads
+    it)."""
+    return zh_tables()[0]
+
+
+def zh_tables():
+    """MOD_ZHTW=1: (zh_lines' JP.tsv lines, PSP.tsv's: (overlay, PSP voice id) -> the lines, the
+    same shape and checks, exits naming PSP.<overlay>.0x<id>). Sets ZH_NARROW and ZH_CODES."""
+    global ZH_NARROW, ZH_CODES
+    import zhtw_glyphs as G
+    d = os.path.join(ROOT, ZHTW_STRINGS)
+    try:
+        psp = G.zhtw_psp_lines(os.path.join(d, G.PSP_FILE))
+    except (OSError, ValueError) as err:
+        sys.exit("psp_script: zh-TW PSP lines: %s" % err)
+    try:
+        codes = G.zhtw_codebook(d)
+        jp = G.zhtw_jp_lines(os.path.join(d, G.JP_FILE))
+    except (OSError, ValueError) as err:
+        sys.exit("psp_script: zh-TW JP lines: %s" % err)
+    ZH_NARROW = G.narrow_codes(codes)
+    ZH_CODES = codes
+    return zh_encode(jp, "JP", codes), zh_encode(psp, "PSP", codes)
+
+
+def zh_encode(table, tag, codes):
+    """zh_tables: {(overlay, voice id): [line str]} of the tag's file -> the lines in codes; exits naming
+    tag.<overlay>.0x<id> on what zh_lines names"""
+    import zhtw_glyphs as G
+    out, bad = {}, []
+    for (ovl, rid), lines in sorted(table.items()):
+        name = "%s.%s.0x%X" % (tag, ovl, rid)
+        if ovl not in OVERLAYS:
+            bad.append("%s: no overlay %s" % (name, ovl))
+            continue
+        cols, max_lines = box_limits(ovl, zh=True)
+        if max_lines is not None and len(lines) > max_lines:
+            bad.append("%s: %d lines > %d" % (name, len(lines), max_lines))
+        enc = []
+        for ln in lines:
+            if G.cjk_cols(ln) > cols:
+                bad.append("%s: %r is %g columns > %d" % (name, ln, G.cjk_cols(ln), cols))
+            half = sorted({c for c in ln if ord(c) <= 0x7F and c != " "})
+            if half:
+                bad.append("%s: half-width %s" % (name, " ".join(half)))
+                continue
+            enc.append([(" " if c == " " else codes[c].to_bytes(2, "big").decode("latin-1"), [])
+                        for c in ln])
+        out[(ovl, rid)] = enc
+    if bad:
+        sys.exit("psp_script: zh-TW %s lines: %s" % (tag, "; ".join(bad)))
+    return out
+
+
+def zh_psp_line(zh_psp, key):
+    """a PSP copy's line: zh_psp's (ZH_PSP) Chinese for key (overlay, PSP voice id) or None (the
+    PSP English); notes it taken (ZH_PSP_USED) or missing (ZH_PSP_MISSING, unless ZH_PSP_FALLBACK)"""
+    zl = zh_psp.get(key)
+    if zl is not None:
+        ZH_PSP_USED.add(key)
+    elif not ZH_PSP_FALLBACK:
+        ZH_PSP_MISSING.add(key)
+    return zl
+
+
+def zh_lead(c):
+    """True for a custom code's lead byte (an int, or a 1-character latin-1 str):
+    zhtw_glyphs.LEADS, the lead range the zh-TW block's capacity needs"""
+    import zhtw_glyphs as G
+    return (ord(c) if isinstance(c, str) else c) in G.LEADS
+
+
+def zh_whole(text):
+    """False when a latin-1 str of game bytes ends inside a custom code (a lead byte of
+    zhtw_glyphs.LEADS with no trail byte 0x40-0xFC after it): the character would be split"""
+    b = text.encode("latin-1")
+    i = 0
+    while i < len(b):
+        if zh_lead(b[i]):
+            if i + 1 >= len(b) or not 0x40 <= b[i + 1] <= 0xFC:
+                return False
+            i += 2
+        else:
+            i += 1
+    return True
+
+
+def zh_voices(toks):
+    """the voice ids of toks whose text (up to the segment's end) holds a custom code (Chinese)"""
+    out = set()
+    for i, t in enumerate(toks):
+        if t[0] == "PLAY_SOUND":
+            text = "".join(x[1] for x in toks[i + 1:seg_bounds(toks, i)] if x[0] == "TEXT")
+            if any(zh_lead(c) for c in text):
+                out.add(t[1])
+    return out
+
+
+def zh_voiced(toks, extra=()):
+    """[(voice id, Chinese?)] of toks' voiced lines that have text (up to the segment's end): a
+    PLAY_SOUND of a PS1 voice (VOICE_LO-VOICE_HI) or of extra (APPEND's lines' ids); Chinese: the text holds
+    a custom code"""
+    out = []
+    for i, t in enumerate(toks):
+        if t[0] == "PLAY_SOUND" and (VOICE_LO <= t[1] <= VOICE_HI or t[1] in extra):
+            text = "".join(x[1] for x in toks[i + 1:seg_bounds(toks, i)] if x[0] == "TEXT")
+            if text:
+                out.append((t[1], any(zh_lead(c) for c in text)))
+    return out
+
+
+def zh_psp_voices(toks, extra=()):
+    """a PSP copy's voiced lines -> (the voice ids in Chinese, those in English), sorted"""
+    v = zh_voiced(toks, extra)
+    return sorted({a for a, z in v if z}), sorted({a for a, z in v if not z})
+
+
+def zh_silent(rendered):
+    """MOD_ZHTW=1: render()'s [(token, original index or None)] with the retail text of a box with no
+    voice (SILENT_ZH's keys; an original token, index not None) put in full-width (the codebook's
+    codes), padded with spaces to the original's bytes (the same typing time) -> (the list, how many
+    tokens changed). Exits naming a character the codebook lacks."""
+    out, n = [], 0
+    for t, idx in rendered:
+        if idx is not None and t[0] == "TEXT" and t[1] in SILENT_ZH:
+            miss = sorted({c for c in SILENT_ZH[t[1]] if c not in ZH_CODES})
+            if miss:
+                sys.exit("psp_script: zh-TW silent box %r: no code for %s" % (t[1], " ".join(miss)))
+            full = "".join(ZH_CODES[c].to_bytes(2, "big").decode("latin-1") for c in SILENT_ZH[t[1]])
+            t = ("TEXT", full + " " * (len(t[1]) - len(full)))
+            n += 1
+        out.append((t, idx))
+    return out, n
 
 
 def rt_items():
@@ -631,6 +835,11 @@ def new_segment(seg, lines, end_waits, speed, break_wait, drop_mid=False):
             buf += ch
         if buf:
             out.append((("TEXT", buf), None))
+    if zh_on():
+        # (an op or a wait goes between characters: a line's start, a character's waits)
+        split = [t[1] for t, _ in out if t[0] == "TEXT" and not zh_whole(t[1])]
+        if split:
+            sys.exit("psp_script: an op inside a Chinese character: %r" % split)
     # the pause after the text: the PSP's if it has one
     if end_waits:
         pw = [k for k, (t, _) in enumerate(post) if t[0] == "SET_WAIT"]
@@ -643,6 +852,9 @@ def new_segment(seg, lines, end_waits, speed, break_wait, drop_mid=False):
 
 
 def typing_frames(lines, speed, waits):
+    if zh_on():
+        # (a Chinese character is two bytes, each a tick: its item holds both)
+        return sum(len(ch) for ln in lines for ch, _ in ln) * (speed + 1) + waits
     return sum(len(ln) for ln in lines) * (speed + 1) + waits
 
 
@@ -908,10 +1120,11 @@ def jp_lines(toks, dur, target):
     return out
 
 
-def transplant(part, psp, dub, report, ovl=None, rt=None):
+def transplant(part, psp, dub, report, ovl=None, rt=None, zh_psp=None):
     """plan for one script part: [("tok", index) | ("seg", ...) | ("app", ...)],
     replaced ids, ids with no PSP text. rt: the JP dub's retranslation
-    (rt_items), used where it has the slot's line"""
+    (rt_items), used where it has the slot's line. zh_psp (MOD_ZHTW=1,
+    a PSP copy: ZH_PSP): the Chinese of the PSP lines (zh_psp_line)"""
     plan, replaced, missing = [], [], []
     cols, max_lines = box_limits(ovl)
     i = 0
@@ -924,7 +1137,10 @@ def transplant(part, psp, dub, report, ovl=None, rt=None):
         vid = t[1]
         j = seg_bounds(part, i)
         seg = [(n, part[n]) for n in range(i + 1, j)]
-        if vid in NO_PSP:
+        # MOD_ZHTW=1, a JP copy (rt): the line's Chinese text where JP.tsv has it (ZH is empty otherwise),
+        # also for a line with no retranslation (PSP English) and the NO_PSP one (PS1 English)
+        zl = ZH.get((ovl, RT_OVERRIDE.get(vid, vid - 2))) if rt and ZH else None
+        if vid in NO_PSP and zl is None:
             plan += [("tok", n) for n in range(i, j)]
             i = j
             continue
@@ -934,17 +1150,27 @@ def transplant(part, psp, dub, report, ovl=None, rt=None):
             continue
         sid = TEXT_OVERRIDE.get(vid, vid - 2)
         rid = RT_OVERRIDE.get(vid, vid - 2)
-        if rt and rid in rt:
-            items = rt[rid]
-        elif sid not in psp:
-            missing.append(vid)
-            plan += [("tok", n) for n in range(i, j)]
-            i = j
-            continue
+        # MOD_ZHTW=1, a PSP copy (zh_psp): PSP.tsv's line, only where the PSP has the English
+        # (none: the script stays PS1 below, as in any build)
+        zp = zh_psp_line(zh_psp, (ovl, sid)) if zh_psp is not None and sid in psp else None
+        if zl is not None:
+            # the translator's lines as they are: no wrap() (it breaks at spaces)
+            ZH_USED.add((ovl, rid))
+            lines, end_waits = zl, []
+        elif zp is not None:
+            lines, end_waits = zp, []
         else:
-            items = pick(psp, sid)
-        lines, end_waits = psp_lines(items)
-        lines = wrap(lines, cols, max_lines)
+            if rt and rid in rt:
+                items = rt[rid]
+            elif sid not in psp:
+                missing.append(vid)
+                plan += [("tok", n) for n in range(i, j)]
+                i = j
+                continue
+            else:
+                items = pick(psp, sid)
+            lines, end_waits = psp_lines(items)
+            lines = wrap(lines, cols, max_lines)
         # speed: the PS1 line's, by characters typed
         sp, cnt = 2, Counter()
         for _, x in seg:
@@ -968,8 +1194,10 @@ def transplant(part, psp, dub, report, ovl=None, rt=None):
             " / ".join("".join(c for c, _ in ln) for ln in lines)))
         if vid in APPEND:
             psp_id, define, who = APPEND[vid]
-            l2, w2 = psp_lines(pick(psp, psp_id))
-            l2 = wrap(l2, cols)
+            l2 = zh_psp_line(zh_psp, (ovl, psp_id)) if zh_psp is not None else None
+            if l2 is None:
+                l2, w2 = psp_lines(pick(psp, psp_id))
+                l2 = wrap(l2, cols)
             plan.append(("app", l2, speed, define, who))
             report.append("  + %s speed %d | %s" % (define, speed, " / ".join(
                 "".join(c for c, _ in ln) for ln in l2)))
@@ -1032,13 +1260,19 @@ def render(part, plan, level, extra_ids):
 
 
 def check_widths(toks, where):
-    """where = the overlay: its BOX_LIMITS (columns; lines since SET_PORTRAIT)"""
-    cols, max_lines = box_limits(where)
+    """where = the overlay: its BOX_LIMITS (columns; lines since SET_PORTRAIT); MOD_ZHTW=1: the
+    Chinese layout's (box_limits(zh=True))"""
+    cols, max_lines = box_limits(where, zh=zh_on())
     line = 0
     nlines = 1
+    if zh_on():
+        import zhtw_glyphs as G   # (a Chinese character's two bytes: 1.5 columns, a narrow one's 1)
+        width = lambda t: G.code_cols(t, ZH_NARROW)
+    else:
+        width = len
     for t in toks:
         if t[0] == "TEXT":
-            line += len(t[1])
+            line += width(t[1])
             if line > cols:
                 sys.exit("psp_script: %s: line over %d: %r" % (where, cols, t[1]))
         elif t[0] in ("LINE_BREAK", "NEXT_DIALOG", "CLOSE_DIALOG", "SCRIPT_SWITCH",
@@ -1124,13 +1358,20 @@ def main():
     for _, (_, define, _) in APPEND.items():
         assert define in extra_ids, define
     jdur = jp_durations(extra_ids)
-    global RT
+    global RT, ZH, ZH_PSP
     RT = rt_items()
+    ZH, ZH_PSP = zh_tables() if zh_on() else ({}, {})
+    ZH_USED.clear()
+    ZH_PSP_USED.clear()
+    ZH_PSP_MISSING.clear()
+    n_psp_silent = 0
+    app_ids = {extra_ids[define] for _, define, _ in APPEND.values()}   # (the voices of APPEND's lines)
     for vid, (_, sec) in SPEECH_END.items():
         if vid in jdur:
             jdur[vid] = min(jdur[vid], sec * 60)
     report, patches, keep, edits, spills = [], [], set(), {}, {}
     jp_out = []
+    n_silent = 0
     maxcol = 0
     for ovl, (retail_rel, mapname, scripts) in OVERLAYS.items():
         retail = open(os.path.join(ROOT, "disks/us", retail_rel), "rb").read()
@@ -1170,22 +1411,39 @@ def main():
             report.append("%s %s @%s (%d bytes, %d parts) voices %s" % (
                 ovl, label, "0x%X" % off if off is not None else "C", len(blob), len(parts),
                 " ".join("%X" % v for v in voiced)))
-            rendered, why = [], ""
-            for part in parts:
-                plan, rep_, miss = transplant(part, psp, dub, report, ovl)
-                if miss:
-                    why = "no PSP text for " + " ".join("%X" % v for v in miss)
-                    break
-                rendered.append((part, render(part, plan, 0, extra_ids)))
-            if why:
+            leads = flag_leads(toks)
+
+            def psp_copy(zh_psp, rep):
+                """the PSP copy of parts -> ((tokens, starts, held boxes, silent texts made full-width), None),
+                or (None, the ids with no PSP text). zh_psp: ZH_PSP (MOD_ZHTW=1's Chinese copy) or None"""
+                rendered, n_sil = [], 0
+                for part in parts:
+                    plan, rep_, miss = transplant(part, psp, dub, rep, ovl, zh_psp=zh_psp)
+                    if miss:
+                        return None, miss
+                    newt = render(part, plan, 0, extra_ids)
+                    if zh_psp is not None:
+                        newt, k = zh_silent(newt)
+                        n_sil += k
+                    rendered.append((part, newt))
+                fx, st = copy_of(rendered, off, blob, ovl, label)
+                # boxes held until the English voice ends (as the JP copies)
+                fx, ents, hl = jp_adjust(fx, [so for _, so in st], dub, False, leads)
+                return (fx, [(po, so) for (po, _), so in zip(st, ents)], hl, n_sil), None
+            took = (set(ZH_PSP_USED), set(ZH_PSP_MISSING))
+            got, miss = psp_copy(ZH_PSP if zh_on() else None, report)
+            if miss:
+                why = "no PSP text for " + " ".join("%X" % v for v in miss)
                 report.append("  PS1 only: " + why)
                 keep.update(voiced)
+                # (no PSP copy: nothing of PSP.tsv taken, nothing missing)
+                for s, before in zip((ZH_PSP_USED, ZH_PSP_MISSING), took):
+                    s.clear()
+                    s.update(before)
                 continue
-            fixed, starts = copy_of(rendered, off, blob, ovl, label)
-            # boxes held until the English voice ends (as the JP copies)
-            leads = flag_leads(toks)
-            fixed, ents, held = jp_adjust(fixed, [so for _, so in starts], dub, False, leads)
-            starts = [(po, so) for (po, _), so in zip(starts, ents)]
+            fixed, starts, held, n_psp_sil = got
+            # MOD_ZHTW=1: the English PSP copy (the off build's), which the JP copy is made against below
+            fixed_en, starts_en = psp_copy(None, [])[0][:2] if zh_on() else (fixed, starts)
             check_widths(fixed, ovl)
             n = len(assemble(resolve(fixed, BASE)))
             sp = spills.setdefault(ovl, {"size": 0, "scripts": []})
@@ -1196,10 +1454,18 @@ def main():
             report.append("  PSP copy: %d bytes at +%d (PS1 %d bytes), %d boxes held%s" % (
                 n, sp["size"] - n, len(blob), len(held),
                 ", entries " + " ".join("+0x%X" % po for po, _ in starts) if len(starts) > 1 else ""))
+            if zh_on():
+                zv, en = zh_psp_voices(fixed, app_ids)
+                n_psp_silent += n_psp_sil
+                report.append("    zh-TW PSP: %d lines Chinese (%s), %d English (%s)%s" % (
+                    len(zv), " ".join("%X" % v for v in zv) or "-", len(en),
+                    " ".join("%X" % v for v in en) or "-",
+                    ", %d silent-box texts full-width" % n_psp_sil if n_psp_sil else ""))
             # the JP dub's copy: boxes held for the Japanese voices, slower
             # typing (jp_adjust); CEN's C arrays: the cut NO_PSP line back
-            # (its PS1 text)
-            base_jp, keeps, jstarts = fixed, "", starts
+            # (its PS1 text). MOD_ZHTW=1: made from and held against the
+            # English PSP copy, as in the build before PSP.tsv
+            base_jp, keeps, jstarts = fixed_en, "", starts_en
             if "c" in sc and toks_jp != toks:
                 plan, _, miss = transplant(toks_jp, psp, dub, [], ovl, RT)
                 assert not miss, (ovl, label, miss)
@@ -1218,8 +1484,16 @@ def main():
                                         RT_LEVEL.get(ovl, 0), extra_ids)) for part in parts]
                 finally:
                     APPEND.update(saved)
+                if zh_on():
+                    # (before copy_of and jp_adjust: they take the new sizes into the jumps and timing)
+                    done = [zh_silent(newt) for _, newt in rj]
+                    rj = [(part, d[0]) for (part, _), d in zip(rj, done)]
+                    k = sum(d[1] for d in done)
+                    n_silent += k
+                    if k:
+                        report.append("  zh-TW: %d silent-box texts full-width" % k)
                 base_jp, jstarts = copy_of(rj, off, blob, ovl, label)
-            rt_text = base_jp != fixed
+            rt_text = base_jp != fixed_en
             jt, jents, jchanged = jp_adjust(base_jp, [so for _, so in jstarts], jdur, True, leads)
             if (jchanged or keeps or rt_text) and ovl in PTBR_JP_OUT and \
                     os.environ.get("MOD_PTBR") == "1":
@@ -1244,6 +1518,21 @@ def main():
                     report.append("    JP %X voice %.1fs typing %.1fs box %s%s" % (
                         vid, v / 60, typed / 60, "held" if up >= INF else "%.1fs" % (up / 60),
                         " *" if vid in jchanged else ""))
+                if zh_on():
+                    zv = zh_voices(jt)
+                    en = sorted({jt[k][1] for k in voiced_lines(jt, jdur)} - zv)
+                    report.append("    zh-TW: %d lines Chinese (%s), %d English (%s)" % (
+                        len(zv), " ".join("%X" % v for v in sorted(zv)) or "-", len(en),
+                        " ".join("%X" % v for v in en) or "-"))
+    if zh_on() and set(ZH) - ZH_USED:
+        sys.exit("psp_script: zh-TW JP lines no JP copy plays: %s" % " ".join(
+            "JP.%s.0x%X" % k for k in sorted(set(ZH) - ZH_USED)))
+    if zh_on() and ZH_PSP_MISSING:
+        sys.exit("psp_script: zh-TW PSP copies' voiced lines with no PSP.tsv line: %s" % " ".join(
+            "PSP.%s.0x%X" % k for k in sorted(ZH_PSP_MISSING)))
+    if zh_on() and set(ZH_PSP) - ZH_PSP_USED:
+        sys.exit("psp_script: zh-TW PSP lines no PSP copy plays: %s" % " ".join(
+            "PSP.%s.0x%X" % k for k in sorted(set(ZH_PSP) - ZH_PSP_USED)))
     for ovl, sp in spills.items():
         if ovl not in C_ARRAYS:
             patches.append({"ovl": ovl, "bin": "build/us/%s.BIN" % ovl.upper(),
@@ -1264,6 +1553,11 @@ def main():
     for line in report:
         if "PS1 only" in line:
             print(line)
+    if zh_on():
+        print("psp script: zh-TW: %d JP.tsv lines in the JP copies, %d silent-box texts full-width" % (
+            len(ZH_USED), n_silent))
+        print("psp script: zh-TW: %d PSP.tsv lines in the PSP copies, %d silent-box texts full-width" % (
+            len(ZH_PSP_USED), n_psp_silent))
 
 
 def resolve(toks, base):
@@ -1437,6 +1731,7 @@ def apply(off, check=False):
         if not os.path.exists(path):
             continue
         b = bytearray(open(path, "rb").read())
+        orig = zhtw_unwritten(p["bin"], b)  # the retail script as it was before zh-TW wrote it
         m = re.search(r"0x([0-9a-f]+)\s+g_ModPspSpill\n", open(os.path.join(ROOT, p["map"])).read())
         assert m, "%s: g_ModPspSpill not linked (mod_psp_script.h?)" % p["map"]
         mj = re.search(r"0x([0-9a-f]+)\s+g_ModJpSpill\n", open(os.path.join(ROOT, p["map"])).read())
@@ -1458,7 +1753,7 @@ def apply(off, check=False):
                     changed = True
                 jcount += 1
             old = bytes.fromhex(sc["old"])
-            if bytes(b[sc["off"]:sc["off"] + len(old)]) != old:
+            if orig[sc["off"]:sc["off"] + len(old)] != old:
                 sys.exit("psp_script: %s at 0x%X: the retail script changed" % (p["bin"], sc["off"]))
             addr = int(m[1], 16) + sc["at"]
             toks = [tuple(tuple(a) if isinstance(a, list) else a for a in t) for t in sc["tokens"]]
@@ -1482,9 +1777,159 @@ def apply(off, check=False):
             if not m or int(m.group(1), 16) != vid:
                 sys.exit("psp_script: %s is not 0x%X in mod_xa_music.h" % (define, vid))
         print("psp script: %d PSP copies, %d JP copies in the built overlays" % (count, jcount))
+        if zh_on():
+            zh_check(json.load(open(PATCHES)))
     else:
         print("psp script: %d PSP copies, %d JP copies filled (%s)" % (
             count, jcount, " ".join(sorted(set(touched))) or "already"))
+
+
+OVERLAY_END = 0x801E0000   # an overlay's end, BSS included, stays below (build_zhtw.OVERLAY_END)
+
+
+def linear_tokens(b):
+    """the ops of a copy area (several scripts, END_CUTSCENE between; zhtw_extract.linear_disassemble)"""
+    toks, i = [], 0
+    while i < len(b):
+        if b[i] == 0:
+            toks.append(("END_CUTSCENE",))
+            i += 1
+            continue
+        sub, j = disassemble(b + b"\0", i)
+        if j > len(b):
+            sub, j = sub[:-1], len(b)
+        toks += sub
+        i = j
+    return toks
+
+
+def zh_copy_errors(copies, want, ends, psp_copies=None):
+    """MOD_ZHTW=1 checks -> error lines. copies: overlay -> its JP copies' bytes as built ([bytes]);
+    want: overlay -> the JP.tsv voice ids (Japanese disc ids) of it; ends: overlay -> its link map's
+    BSS_END; psp_copies: overlay -> its PSP copies' bytes (named in the space error).
+    Errors: a copy's Chinese lines are not the overlay's JP.tsv lines (by voice id: the copy's PS1
+    slot -> RT_OVERRIDE / - 2), an overlay ending past OVERLAY_END (how far, and the copies' files)."""
+    errors = []
+    for ovl in sorted(set(copies) | set(want)):
+        got = set()
+        for b in copies.get(ovl, []):
+            got |= {RT_OVERRIDE.get(v, v - 2) for v in zh_voices(linear_tokens(b))}
+        w = set(want.get(ovl, ()))
+        if got != w:
+            errors.append("%s.BIN: the JP copy has %d Chinese lines, JP.tsv %d (not in the copy: %s;"
+                          " not in JP.tsv: %s)" % (ovl.upper(), len(got), len(w),
+                                                   " ".join("0x%X" % v for v in sorted(w - got)) or "-",
+                                                   " ".join("0x%X" % v for v in sorted(got - w)) or "-"))
+    for ovl, end in sorted(ends.items()):
+        if end > OVERLAY_END:
+            # the overlay's Chinese copies, each with its file: the JP copy (JP.tsv), the
+            # PSP copy (PSP.tsv); an overlay with neither: the JP wording as before
+            import zhtw_glyphs as G
+            sizes = [(dub, f, sum(len(b) for b in c.get(ovl, [])))
+                     for dub, f, c in (("JP", G.JP_FILE, copies), ("PSP", G.PSP_FILE, psp_copies or {}))]
+            have = [s for s in sizes if s[2]] or sizes[:1]
+            errors.append("%s.BIN: the overlay ends at 0x%08X, %d bytes past 0x%08X (%s): shorten its %s lines" % (
+                ovl.upper(), end, end - OVERLAY_END, OVERLAY_END,
+                ", ".join(("its %s copy is %d bytes" if i == 0 else "its %s copy %d bytes") % (dub, n)
+                          for i, (dub, _, n) in enumerate(have)),
+                " or ".join(f for _, f, _ in have)))
+    return errors
+
+
+def zh_psp_copy_errors(copies, want, extra):
+    """MOD_ZHTW=1 checks of the PSP copies -> error lines. copies: overlay -> its PSP copies' bytes
+    as built ([bytes]); want: overlay -> the PSP.tsv voice ids (PSP ids) of it; extra: an APPEND line's voice
+    id in the copies -> its PSP id. Errors: a copy's Chinese lines are not the overlay's PSP.tsv lines (by PSP
+    id: the copy's PS1 slot -> TEXT_OVERRIDE / - 2, an extra id -> extra's), a voiced line still in English
+    (every one needs PSP.tsv's)."""
+    pid = lambda v: extra[v] if v in extra else TEXT_OVERRIDE.get(v, v - 2)
+    errors = []
+    for ovl in sorted(set(copies) | set(want)):
+        got, english = set(), set()
+        for b in copies.get(ovl, []):
+            for v, zh in zh_voiced(linear_tokens(b), extra):
+                (got if zh else english).add(pid(v))
+        w = set(want.get(ovl, ()))
+        if got != w:
+            errors.append("%s.BIN: the PSP copy has %d Chinese lines, PSP.tsv %d (not in the copy: %s;"
+                          " not in PSP.tsv: %s)" % (ovl.upper(), len(got), len(w),
+                                                    " ".join("0x%X" % v for v in sorted(w - got)) or "-",
+                                                    " ".join("0x%X" % v for v in sorted(got - w)) or "-"))
+        if english:
+            errors.append("%s.BIN: the PSP copy's voiced lines still in English: %s" % (
+                ovl.upper(), " ".join("0x%X" % v for v in sorted(english))))
+    return errors
+
+
+def zh_check(patches):
+    """--check with MOD_ZHTW=1: every overlay's JP copies as built (g_ModJpSpill, CEN's g_ModJpCopyN
+    read from its header and found in CEN.BIN) hold Chinese for exactly its JP.tsv lines, and no
+    overlay with a copy ends past OVERLAY_END. An overlay of OVERLAYS whose map or BIN is missing, or
+    whose map has no BSS_END, is an error too (its lines and room would go unchecked).
+    The PSP copies (g_ModPspSpill, CEN's g_ModPspCopyN) the same against PSP.tsv, and none of
+    their voiced lines English (zh_psp_copy_errors; APPEND's voice ids from WORK's extra_ids.json).
+    Exits naming each error; else OK lines."""
+    import zhtw_glyphs as G
+    want, psp_want = {}, {}
+    try:
+        for ovl, rid in G.zhtw_jp_lines(os.path.join(ROOT, ZHTW_STRINGS, G.JP_FILE)):
+            want.setdefault(ovl, set()).add(rid)
+    except (OSError, ValueError) as err:
+        sys.exit("psp_script: zh-TW JP lines: %s" % err)
+    try:
+        for ovl, pid in G.zhtw_psp_lines(os.path.join(ROOT, ZHTW_STRINGS, G.PSP_FILE)):
+            psp_want.setdefault(ovl, set()).add(pid)
+    except (OSError, ValueError) as err:
+        sys.exit("psp_script: zh-TW PSP lines: %s" % err)
+    extra = {}
+    ids_path = os.path.join(WORK, "extra_ids.json")
+    if os.path.exists(ids_path):
+        ids = json.load(open(ids_path))
+        extra = {ids[define]: pid for pid, define, _ in APPEND.values() if define in ids}
+    copies, psp_copies, ends, errors = {}, {}, {}, []
+    for ovl, (_, mapname, _) in OVERLAYS.items():
+        mrel, brel = "build/us/%s.map" % mapname, "build/us/%s.BIN" % ovl.upper()
+        mp, bp = os.path.join(ROOT, mrel), os.path.join(ROOT, brel)
+        missing = [rel for rel, p in ((mrel, mp), (brel, bp)) if not os.path.exists(p)]
+        if missing:
+            errors.append("%s.BIN: %s missing" % (ovl.upper(), " ".join(missing)))
+            continue
+        text = open(mp).read()
+        m = re.search(r"0x([0-9a-f]+)\s+%s_BSS_END = " % mapname, text)
+        if m:
+            ends[ovl] = int(m.group(1), 16)
+        else:
+            errors.append("%s.BIN: no %s_BSS_END in %s" % (ovl.upper(), mapname, mrel))
+        b = open(bp, "rb").read()
+        # the JP copies, and the PSP ones
+        for dub, into, size_key in (("Jp", copies, "jp_size"), ("Psp", psp_copies, "size")):
+            if ovl in C_ARRAYS:
+                hdr = open(os.path.join(ROOT, os.path.dirname(SPILL_C[ovl]), "mod_psp_script.h")).read()
+                for k, body in re.findall(r"^u8 g_Mod%sCopy(\d+)\[\][^=]*= \{(.*?)\};" % dub, hdr, re.S | re.M):
+                    code = bytes(int(x, 16) for x in re.findall(r"0x([0-9A-F]{2})", body))
+                    ms = re.search(r"0x([0-9a-f]+)\s+g_Mod%sCopy%s\n" % (dub, k), text)
+                    o = int(ms.group(1), 16) - BASE if ms else -1
+                    if o < 0 or b[o:o + len(code)] != code:
+                        errors.append("%s.BIN: g_Mod%sCopy%s is not the header's" % (ovl.upper(), dub, k))
+                        continue
+                    into.setdefault(ovl, []).append(code)
+            else:
+                p = next((x for x in patches if x["ovl"] == ovl), None)
+                size = p["spill"].get(size_key, 0) if p else 0
+                mj = re.search(r"0x([0-9a-f]+)\s+g_Mod%sSpill\n" % dub, text)
+                if size and mj:
+                    o = int(mj.group(1), 16) - BASE
+                    into.setdefault(ovl, []).append(b[o:o + size])
+    errors += zh_copy_errors(copies, want, ends, psp_copies)
+    errors += zh_psp_copy_errors(psp_copies, psp_want, extra)
+    if errors:
+        sys.exit("psp_script: zh-TW: " + "; ".join(errors))
+    room = {o: OVERLAY_END - e for o, e in ends.items()}
+    print("psp script: zh-TW: %d JP.tsv lines are the Chinese of %d overlays' JP copies; room left"
+          " (bytes): %s" % (sum(len(v) for v in want.values()), len(copies),
+                            ", ".join("%s %d" % (o, room[o]) for o in sorted(room, key=room.get)[:4])))
+    print("psp script: zh-TW: %d PSP.tsv lines are the Chinese of %d overlays' PSP copies" % (
+        sum(len(v) for v in psp_want.values()), len(psp_copies)))
 
 
 if __name__ == "__main__":

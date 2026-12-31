@@ -145,6 +145,29 @@
 // mods/sotn-ultimate/tools/prs_ps1_tiles. Read by the asset tools only.
 #define MOD_PRS_PS1_TILES
 #include "mod_ptbr_build.h"
+#include "mod_zhtw_build.h"
+// Easy commands (mods/sotn-ultimate/src/commands/simple_cmd.h) in
+// place of the characters' own commands: every zh-TW build; without MOD_ZHTW the files as upstream
+#if defined(MOD_ZHTW)
+#define MOD_EASY_CMD
+#endif
+// MARIA.BIN without the code the Saturn Maria never reaches
+// (mods/sotn-ultimate/tools/build_mar.sh, src/ric/pl_main.c), to make room
+// for the Easy commands: any build with them
+#if defined(MOD_ZHTW)
+#define MOD_MAR_LEAN
+#endif
+// RIC.BIN / RIC2.BIN without their BSS, zeroed at the first
+// init after each load (mods/sotn-ultimate/tools/ric_nobss.py, src/ric/
+// pl_main.c RicBssClear): the Easy commands make the overlay too
+// long for its 116 sectors with it
+#if defined(MOD_ZHTW)
+#define MOD_RIC_NOBSS
+#endif
+#if defined(MOD_ZHTW)
+#define MOD_ZHTW_BLOB ((u32*)0x801F0000)
+#define MOD_ZHTW_MAGIC 0x3154485A
+#endif
 #if defined(MOD_PTBR)
 #define MOD_PTBR_BLOB ((u32*)0x801F0000)
 #define MOD_PTBR_MAGIC 0x31425450
@@ -156,7 +179,8 @@
 // The Saturn's New Game character select (src/st/sel/2C048.c): Maria's
 // portrait, and she can be chosen.
 #define MOD_SATURN_MARIA
-// START skips any dialogue / cutscene from a fresh game.
+// START skips any dialogue / cutscene from a fresh game (the zh-TW build: the
+// prologue's scrolling text only, below).
 // Retail allows the skip only once the scene's "seen" bit in
 // g_Settings.D_8003CB04 is set (or g_GameClearFlag); the Saturn discs use the
 // same rule. Those bits are read ONLY by the skip checks (every stage, boss
@@ -165,8 +189,16 @@
 // save ORs the saved bits in (save_mgr.h), so they stay set. The skip runs
 // the rest of the script in fast mode, so scene results stay the same.
 // Saves keep the bits (harmless: they only allow the skip).
+// The zh-TW build starts with bit 0x2 only, the one the prologue's
+// scrolling text reads (src/st/st0/prologue_scroll.c): it skips from the
+// start, every other scene as retail (once seen, or once the game is
+// cleared; a save from before, with every bit, still skips them)
 #define MOD_SKIP_ANY_CUTSCENE
+#if defined(MOD_ZHTW)
+#define MOD_ALL_SCENES_SEEN 0x00000002
+#else
 #define MOD_ALL_SCENES_SEEN 0xFFFFFFFF
+#endif
 // Richter's alternate costume (the character select's Richter "Saturn"
 // version). Stored in g_Status.D_80097C40, which only Alucard
 // (Muramasa kill count) and Maria (second subweapon) use, so it survives a
@@ -283,6 +315,16 @@
 // the menu open is theirs (set when it opens: src/dra/menu.c)
 #define MOD_IN_CHAR_MENU() (g_ModDub.charMenu)
 #define MOD_MAIN_ROWS() (MOD_IN_CHAR_MENU() ? 2 : 5) // the main box's rows
+// zh-TW the main box's labels (src/dra/menu.c
+// func_800F8754, src/menu/charmenu.c CmMain), used under MOD_ZHTW. Retail
+// centres each word, x = (76 - 8 n) / 2, in 16-dot rows. A label of n 12x12
+// glyphs (zhtw_blob.c ZhtwMenuStr: drawn 3 above y, ink rows 1-11) is
+// centred the same way, and its rows are 17 apart: 3 free rows above and
+// below the ink in each cursor bar (cursorH / rows), 2 inside the box's
+// borders. The box is 5 rows high (g_MenuInit), Richter's 2 (charmenu)
+#define MOD_ZHTW_MAIN_PITCH 17
+#define MOD_ZHTW_MAIN_X(glyphs) ((76 - 12 * (glyphs)) / 2)
+#define MOD_ZHTW_MAIN_Y(row) (MOD_ZHTW_MAIN_PITCH * (row) + 5)
 // its drawing code, src/menu/charmenu.c (after ARC_F2.BIN's loaded part), read
 // into g_Pix[1] while the menu is open (the demo-key load with g_LoadOvlIdx
 // MOD_CHARMENU_OVL, src/dra/cd.c): the magic, then its entries
@@ -401,6 +443,7 @@ typedef struct {
 } ModDubText;
 #define MOD_GRATE_MAX 128
 #define MOD_GRATE_MAGIC 0x47520000
+#define MOD_ZHTW_MENU_BYTES 412 // zhtw_blob.c MENU_CACHE_BYTES
 // DRA's dead VSync-effect buffers (4 KB, src/dra/47BB8.c)
 typedef struct {
     u32 cfg[4]; // ModXaConfig's redirected XaMusicConfig
@@ -438,8 +481,21 @@ typedef struct {
         u16 v;
         u16 pad;
     } grate[MOD_GRATE_MAX];
-    u8 unused[4096 - 16 - sizeof(ModJpDubTable) - sizeof(ModDubText) -
-              MOD_FIXED_TEXT_BYTES - sizeof(void*) - 12 - 8 -
-              MOD_GRATE_MAX * 8];
+    // zh-TW the menu's glyph cache state, the rest of the 4 KB
+    // (was unused): written by the heap block's menu drawing only (the block
+    // is read-only at run time), its layout there (zhtw_blob.c MenuCache)
+    u8 zhtwMenu[4096 - 16 - sizeof(ModJpDubTable) - sizeof(ModDubText) -
+                MOD_FIXED_TEXT_BYTES - sizeof(void*) - 12 - 8 -
+                MOD_GRATE_MAX * 8];
 } ModDubState;
 extern ModDubState g_ModDub;
+#if defined(MOD_ZHTW)
+// the fields before it keep their offsets: the 4 KB exactly, zhtwMenu
+// MOD_ZHTW_MENU_BYTES from 0xE64 (build_zhtw.py MENU_CACHE_OFF)
+typedef char ModDubStateSize[sizeof(ModDubState) == 4096 ? 1 : -1];
+typedef char ModDubZhtwMenuAt
+    [(u32)((ModDubState*)0)->zhtwMenu == 0xE64 &&
+             sizeof(((ModDubState*)0)->zhtwMenu) == MOD_ZHTW_MENU_BYTES
+         ? 1
+         : -1];
+#endif

@@ -3,6 +3,9 @@
 #include "mod_psp_script.h" // the PSP dub toggle's script copies
 #include "../pfn_entity_update.h"
 #include <cutscene.h>
+#ifdef MOD_ZHTW
+#include "../../../mods/sotn-ultimate/src/zhtw/cutscene_mod_zhtw.h"
+#endif
 
 enum DialogueSteps {
     DIALOGUE_INIT = 0,
@@ -674,7 +677,11 @@ void EntityCutscene(Entity* self) {
         };
         buffer_2 = nextByte;
 #else
+#ifdef MOD_ZHTW
+        ZhtwDialog3Move(&rect, g_Dialogue.nextCharX, vCoord, &g_Dialogue);
+#else
         MoveImage(&rect, g_Dialogue.nextCharX, vCoord);
+#endif
         g_Dialogue.nextCharX += 2;
 #endif
         break;
